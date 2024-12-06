@@ -34,7 +34,7 @@ or
 
 * ACLs in **versitygw** are more granular.  Separate ACLs can be created for users with different ids, rather than separate AWS accounts.
 * **versitygw** supports only bucket-level ACLs: object ACLs are not supported.
-* When setting ACLs, it is unnecessary to simultaneously set ACLs for the owner as well as other users, since owner access is given by default.
+* When setting ACLs, it is unnecessary to simultaneously set ACLs for the owner as well as other users to avoid cutting off owner access, since owner access is given by default.
 * Bucket-level ACLs follow the direct-to-S3 structure below with a few differences:
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
