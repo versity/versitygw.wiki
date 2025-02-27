@@ -21,6 +21,7 @@
     * [Admin APIs](./Admin-APIs)
     * Backends:
       * [POSIX](./POSIX-Backend)
+        * [Metadata Options](./POSIX-metadata)
       * [ScoutFS](./ScoutFS-Backend)
       * [S3](./S3-Backend)
       * [AzureBlob](./AzureBlob)
