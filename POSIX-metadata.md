@@ -65,3 +65,5 @@ So we may need to change the meta container to something that is unable to confl
 
 ## No Metadata
 The `--nometa` option disables all metadata storage completely. This is generally only useful when hosting pre-existing datasets that would not already contain gateway metadata in a read-only mode. Since there is no existing metadata and no need to write new metadata if the data is intended to be read-only, this option can remove the xattr requirement on the existing dataset.
+
+Note: This read only requirement is for bucket access/management as well. There is no support for adding bucket policies or ACLs when `--nometa` is selected since these are stored as metadata.
