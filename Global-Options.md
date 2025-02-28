@@ -119,6 +119,16 @@ The ldap options will enable the LDAP IAM service with accounts stored in an ext
 The S3 IAM service is similar to the internal IAM service, but instead stores the account information JSON encoded in an S3 object. This should use a bucket that is not accessible to general users when using s3 backend to prevent access to account credentials. This IAM service is added for convenience, but is not considered as secure or scalable as a dedicated IAM service. See [Multi-Tenant](./Multi-Tenant#iam-s3) for more details.
 ***
 ```
+   --ipa-host value                                FreeIPA server url e.g. https://ipa.example.test [$VGW_IPA_HOST]
+   --ipa-vault-name value                          A name of the user vault containing their secret [$VGW_IPA_VAULT_NAME]
+   --ipa-user value                                Username used to connect to FreeIPA. Needs permissions to read user vault contents [$VGW_IPA_USER]
+   --ipa-password value                            Password of the user used to connect to FreeIPA. [$VGW_IPA_PASSWORD]
+   --ipa-insecure                                  Verify TLS certificate of FreeIPA server. Default is 'true'. (default: false) [$VGW_IPA_INSECURE]
+   --ipa-debug                                     FreeIPA IAM debug output (default: false) [$VGW_IPA_DEBUG]
+```
+The ipa options will enable the [FreeIPA](https://www.freeipa.org) IAM service. This service does not allow user management through `versitygw admin` commands, and instead requires accounts be directly managed in the FreeIPA server. See [Multi-Tenant](./Multi-Tenant#iam-freeipa) for more details.
+***
+```
    --iam-cache-disable                     disable local iam cache (default: false) [$VGW_IAM_CACHE_DISABLE]
    --iam-cache-ttl value                   local iam cache entry ttl (seconds) (default: 120) [$VGW_IAM_CACHE_TTL]
    --iam-cache-prune value                 local iam cache cleanup interval (seconds) (default: 3600) [$VGW_IAM_CACHE_PRUNE]
