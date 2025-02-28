@@ -45,6 +45,7 @@ The S3 IAM service is similar to the internal IAM service, but instead stores th
    --iam-vault-client_cert value                   vault client TLS certificate [$VGW_IAM_VAULT_CLIENT_CERT]
    --iam-vault-client_cert_key value               vault client TLS certificate key [$VGW_IAM_VAULT_CLIENT_CERT_KEY]
 ```
+
 The details for Vault IAM storage are documented in [IAM Vault](./IAM-Vault).
 
 ## IAM LDAP
@@ -68,6 +69,17 @@ The tenant access key, secret key, role, uid, and gid are mapped to LDAP attribu
 
 Using the admin API to manage accounts is optional in the LDAP case. It is fine to manage users directly in LDAP, and only allow the gateway to have read permissions to the directory service. If the admin API is used for user management, then the gateway must have permissions to modify, add, and remove accounts within the directory service. 
 
+## IAM FreeIPA
+```
+   --ipa-host value                                FreeIPA server url e.g. https://ipa.example.test [$VGW_IPA_HOST]
+   --ipa-vault-name value                          A name of the user vault containing their secret [$VGW_IPA_VAULT_NAME]
+   --ipa-user value                                Username used to connect to FreeIPA. Needs permissions to read user vault contents [$VGW_IPA_USER]
+   --ipa-password value                            Password of the user used to connect to FreeIPA. [$VGW_IPA_PASSWORD]
+   --ipa-insecure                                  Verify TLS certificate of FreeIPA server. Default is 'true'. (default: false) [$VGW_IPA_INSECURE]
+   --ipa-debug                                     FreeIPA IAM debug output (default: false) [$VGW_IPA_DEBUG]
+```
+
+The FreeIPA IAM service uses a [FreeIPA](https://www.freeipa.org) server to host user accounts and roles. This IAM service only implements the account retrievals, and does not allow for user management using `versitygw admin` commands. The accounts must be managed directly with the FreeIPA server.
 ## IAM cache
 ```
    --iam-cache-disable                     disable local iam cache (default: false)
