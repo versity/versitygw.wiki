@@ -101,6 +101,12 @@ Use `--bucketlinks` option to enable symlinks to directories at the top level bu
 ```
 The default permissions mode when creating new directories is 0755. Use `--dir-perms` option to set a different mode for any new directory that the gateway creates. This applies to buckets created through the gateway as well as any parent directories automatically created with object uploads.
 ***
+```
+   --disable-noarchive  disable setting noarchive for multipart part uploads (default: false) [$VGW_DISABLE_NOARCHIVE]
+```
+The default behavior of the gateway is to automatically set the noarchive flag on the multipart upload parts while the multipart upload is in progress. This is to prevent the parts from being archived since they are temporary and will be deleted after the multipart upload is completed or aborted. The `--disable-noarchive` option can be set to true to disable this behavior.
+
+***
 
 # Object name mapping
 The buckets are mapped to top level directories under the gateway root directory. These directories do not have to be created by the gateway. Existing directories within the gateway root will be seen as buckets in the list-buckets API. Any files in the gateway root are ignored, since all objects must be within a bucket in S3.
