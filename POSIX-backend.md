@@ -93,7 +93,7 @@ Use `--bucketlinks` option to enable symlinks to directories at the top level bu
 ```
    --versioning-dir value     the directory path to enable bucket versioning
 ```
-Versioning support is currently experimental. To enable versioning, supply a top level directory separate from the posix gateway root directory with the `--versioning-dir` option. This will enable a shadow namespace to store non-current versions of objects.
+Versioning support is currently experimental. To enable versioning, supply a top level directory separate from the posix gateway root directory with the `--versioning-dir` option. This will enable a shadow namespace to store non-current versions of objects. See [Versioning](./POSIX-versioning).
 ***
 ```
    --dir-perms value       default directory permissions for new directories (default: 0755)
