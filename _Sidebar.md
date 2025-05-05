@@ -21,6 +21,7 @@
     * [Admin APIs](./Admin-APIs)
     * Backends:
       * [POSIX](./POSIX-Backend)
+        * [Versioning](./POSIX-versioning)
         * [Metadata Options](./POSIX-metadata)
       * [ScoutFS](./ScoutFS-Backend)
       * [S3](./S3-Backend)
