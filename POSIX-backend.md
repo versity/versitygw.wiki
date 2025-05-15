@@ -81,7 +81,7 @@ The gateway root directory must be specified with the posix subcommand. The gate
 ***
 ```
    --chuid     chown newly created files and directories to client account UID (default: false)
-   --chgid     chown newly created files and directories to client account GID (default: false)
+   --chgid     chgrp newly created files and directories to client account GID (default: false)
 ```
 When multi-tenant accounts include UID and GID, these settings will enable setting the directory/file ownership to the corresponding UID/GID when uploading objects.
 ***
