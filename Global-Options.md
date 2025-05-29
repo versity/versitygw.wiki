@@ -40,6 +40,18 @@ The admin server endpoint can optionally be set to listen on a different interfa
 The default when these are not specified is to have the admin server listen on the same endpoint as the S3 service. 
 ***
 ```
+   --virtual-domain value, --vd value      enables the virtual host style bucket addressing with the specified arg as the base domain [$VGW_VIRTUAL_DOMAIN]
+```
+The virtual domain option enables the virtual host style bucket addressing. The path style addressing is the default, and remains enabled even when virtual host style is enabled. The virtual domain option specifies the domain name that will be used for the virtual host style addressing. For virtual addressing, access to a bucket is in the request form:
+```
+https://<bucket>.<VGW_VIRTUAL_DOMAIN>/
+```
+for example: `https://mybucket.example.com/` where virtual domain option is set to `example.com` and all subdomains of the virtual domain should be reserved for buckets. This means that virtual host addressing will generally require a DNS entry for each bucket that needs to be accessed. The default path style request is of the form:
+```
+https://<VGW_ENDPOINT>/<bucket>
+```
+***
+```
    --quiet, -q                             silence stdout request logging output (default: false) [$VGW_QUIET]
 ```
 The quiet option will silence the request info output enabled by default to stdout.
