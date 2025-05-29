@@ -7,6 +7,7 @@
     * [Workflow](./Workflow)
     * [Global Options](./Global-Options)
     * [TLS](./TLS)
+    * [Virtual-Host-Addressing](./VHost)
     * HA/Load Balancing
       * [Load-Balancing](./Load-Balancing)
       * [HealthCheck](./HealthCheck)
