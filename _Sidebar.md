@@ -26,7 +26,7 @@
         * [Metadata Options](./POSIX-metadata)
       * [ScoutFS](./ScoutFS-Backend)
       * [S3](./S3-Backend)
-      * [AzureBlob](./AzureBlob)
+      * [AzureBlob](./AzureBlob-Backend)
     * Logging:
       * [Logfile](./S3-server-access-log)
       * [Webhook](./Webhook-log-entries)
