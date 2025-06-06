@@ -27,6 +27,7 @@
       * [ScoutFS](./ScoutFS-Backend)
       * [S3](./S3-Backend)
       * [AzureBlob](./AzureBlob-Backend)
+      * [Plugin](./Plugin-Backend)
     * Logging:
       * [Logfile](./S3-server-access-log)
       * [Webhook](./Webhook-log-entries)
