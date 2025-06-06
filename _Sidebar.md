@@ -34,6 +34,7 @@
   * Developer:
     * [Contributing Changes](./Contributing-Changes)
     * [Adding A New Backend](./Adding-A-New-Backend)
+    * [Writing a Plugin Backend](./Plugin-Developer)
     * [Running Tests](./Running-Test-Suite)
     * [Integration Tests](./Integration-Tests)
         * [Users](./Users-Integration-Tests)
