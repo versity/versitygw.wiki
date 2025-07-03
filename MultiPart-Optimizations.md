@@ -271,3 +271,16 @@ It is presumed that Btrfs would also show the optimized behavior, but it was not
 ZFS and ext4 show that copy_file_range() is taking longer due to copying the data from one file to another. So a multipart upload might take twice as long on these filesystems since the data has to be written twice (once for the upload-part, and again for the complete-multipart-upload).
 
 ScoutFS has a similar optimization, but instead of the reflinks it has an ioctl called move_blocks() that moves extents from one file to another. Since this is moving data instead of copying references, this is incompatible with copy_file_range(). The scoutfs optimization is enabled by invoking the `scoutfs` backend instead of `posix`. For this reason, ScoutFS filesystem should always use `scoutfs` backend since the `posix` backend would fall back to the slower performance for multipart uploads.
+
+### Kernel Requirements:
+The std lib implementation has a hard requirement for kernel version >= 5.3, even if fixes to the broken-ness are back ported to distro kernels:
+```go
+  var isKernelVersionGE53 = sync.OnceValue(func() bool {
+  	major, minor := unix.KernelVersion()
+  	// copy_file_range(2) is broken in various ways on kernels older than 5.3,
+  	// see https://go.dev/issue/42400 and
+  	// https://man7.org/linux/man-pages/man2/copy_file_range.2.html#VERSIONS
+  	return major > 5 || (major == 5 && minor >= 3)
+  })
+```
+[copy_file_range_linux.go](https://go.dev/src/internal/poll/copy_file_range_linux.go)
