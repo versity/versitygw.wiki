@@ -29,7 +29,7 @@ The `access` and `secret` options will specify the root account credentials. The
    --cert value            TLS cert file [$VGW_CERT]
    --key value             TLS key file [$VGW_KEY]
 ```
-The `cert` and `key` values are optional. When not specified, the server will not use TLS. To enable TLS connections, both `cert` and `key` must be provided. The value for these options are the filenames for the respective options.
+The `cert` and `key` values are optional. When not specified, the server will not use TLS. To enable TLS connections, both `cert` and `key` must be provided. The value for these options are the filenames for the respective options. The files must contain PEM encoded data. The certificate file may contain intermediate certificates following the leaf certificate to form a certificate chain.
 ***
 ```
    --admin-port value, --ap value          gateway admin server listen address <ip>:<port> or :<port> [$VGW_ADMIN_PORT]
