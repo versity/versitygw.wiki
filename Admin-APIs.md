@@ -542,6 +542,8 @@ func parseApiError(body []byte) error {
 
 The endpoint allows to change a bucket owner.
 
+_Note: When changing bucket owner, for security purposes the previous bucket ACL and policy are removed and a default ACL is applied with the new ownership information. To retain the policy, get the policy before changing the ownership and then restore the policy after._
+
 ### Request
 
 * Method: PATCH
