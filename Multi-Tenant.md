@@ -148,6 +148,8 @@ versitygw admin --access myaccess --secret mysecret --endpoint-url http://127.0.
 # Bucket Management
 A user is only allowed access to bucket assigned to them. But they are unable to create new buckets. To create a bucket for a user account, an admin or root must create the bucket and assign ownership to the user.
 
+When changing bucket owner, for security purposes the previous bucket ACL and policy are removed and a default ACL is applied with the new ownership information. To retain the policy, get the policy before changing the ownership and then restore the policy after.
+
 This example extends the example above where the "myadmin" and "myuser" accounts were previously created.
 
 Options for changing bucket owner:
