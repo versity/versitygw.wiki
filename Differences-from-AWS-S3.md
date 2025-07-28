@@ -126,7 +126,7 @@ aws --endpoint-url <gateway_endpoint_url> s3api put-bucket-acl --bucket <bucket_
 | ACL     | Direct to S3 | versitygw |
 |:------:   | :------------: | :----------:|
 | READ | Allows grantee to list the objects in the bucket | Grants a user access to all read/get/list operations in the bucket (e.g. ListObjects(V2), GetObject, HeadBucket ...) |
-| WRITE | Allows grantee to create new objects in the bucket. For the bucket and object owners of existing objects, also allows deletions and overwrites of those objects | Grants a user access to all write operations in the bucket (e.g. PutObject, DeleteObject, initiate/abort multipart upload ...) |
+| WRITE | Allows grantee to create new objects in the bucket. For the bucket and object owners of existing objects, also allows deletions and overwrites of those objects.  If the bucket ownership controls are set to BucketOwnerPreferred (without the PutObject x-amz-acl set to bucket-owner-full-control) or ObjectWriter, and no blocking policies are set, then user also can read uploaded objects. | Grants a user access to all write operations in the bucket (e.g. PutObject, DeleteObject, initiate/abort multipart upload ...) |
 | READ_ACP | Allows grantee to read the bucket ACL | Same |
 | WRITE_ACP | Allows grantee to write the ACL for the applicable bucket | Same |
 | FULL_CONTROL | Allows grantee the READ, WRITE, READ_ACP, and WRITE_ACP permissions on the bucket | Same |
