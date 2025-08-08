@@ -42,7 +42,7 @@ The tests can be run directly if all of the dependencies are available, or can c
 | get-bucket-tagging | ❎ | ✅ | ❎ | ✅ | ✅ |
 | get-bucket-versioning | ❎ |  ✅ |  ❎ |  ❎ | ✅ |
 | get-object | ✅ | ✅ | ✅ | ✅ | ✅ |
-| get-object-acl | ❎ |  ❎ |  ❎ | ❎ | ⚪ | **As of May 13, 2024, not implemented** |
+| get-object-acl | ❎ |  ❎ |  ❎ | ❎ | ❎ | **As of May 13, 2024, not implemented** |
 | get-object-attributes | ❎ |  ✅ | ❎ |  ❎ | ✅ |
 | get-object-legal-hold | ❎ |  ✅ | ❎ | ❎ | ✅ |
 | get-object-lock-configuration | ❎ |  ✅ | ❎ |  ❎ | ✅ |
@@ -52,7 +52,7 @@ The tests can be run directly if all of the dependencies are available, or can c
 | head-object | ❎ | ✅ | ✅ | ✅ | ✅ |
 | list-buckets | ✅ | ✅ | ✅ | ✅ | ✅ |
 | list-multipart-uploads | ❎ | ✅ | ❎ | ❎ | ✅ |
-| list-object-versions | ❎ |  ❎ |  ❎ |  ❎ |✅ |  **As of May 20, 2024, currently not implemented, but likely to be added soon** |
+| list-object-versions | ❎ |  ❎ |  ❎ |  ❎ | ✅ |
 | list-objects | ✅ | ✅ | ✅ | ✅ | ✅ | For REST, virtual bucket URLs are not supported
 | list-objects-v2 | ❎ | ✅ | ❎ | ❎ | ✅ |
 | list-parts | ❎ | ✅ | ❎ | ❎ | ✅ |
