@@ -30,6 +30,7 @@ The tests can be run directly if all of the dependencies are available, or can c
 | create-bucket | ✅ | ✅ | ✅ | ✅ | ✅ |
 | create-multipart-upload | ❎ | ✅ | ❎ | ❎ | ✅ | **versitygw** has no multipart upload size minimum |
 | delete-bucket | ✅ | ✅ | ✅ | ✅ | ✅ |
+| delete-bucket-ownership-controls | ⚪ | ⚪ | ⚪ | ⚪ | ⚪ | Appears to work in REST, but no official test yet |
 | delete-bucket-policy | ❎ | ✅ | ✅ | ✅ | ✅ |
 | delete-bucket-tagging | ❎ |  ✅ |  ❎ |  ✅ | ⚪ |
 | delete-object | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -96,7 +97,6 @@ The tests can be run directly if all of the dependencies are available, or can c
 | delete-bucket-inventory-configuration |  ⚪ |  ⚪ |  ⚪ |
 | delete-bucket-lifecycle |  ⚪ |  ⚪ |  ⚪ |
 | delete-bucket-metrics-configuration |  ⚪ |  ⚪ |  ⚪ |
-| delete-bucket-ownership-controls |  ⚪ |  ⚪ |  ⚪ |
 | delete-bucket-replication |  ⚪ |  ⚪ |  ⚪ |
 | delete-bucket-website |  ⚪ |  ⚪ |  ⚪ |
 | delete-public-access-block |  ⚪ |  ⚪ |  ⚪ |
