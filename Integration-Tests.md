@@ -114,12 +114,12 @@ The tests can be run directly if all of the dependencies are available, or can c
 | get-bucket-replication |  ⚪ |  ⚪ |  ⚪ |
 | get-bucket-request-payment |  ⚪ |  ⚪ |  ⚪ |
 | get-bucket-website |  ⚪ |  ⚪ |  ⚪ |
+| get-object-torrent |  ⚪ |  ⚪ |  ⚪ |
+| get-public-access-block |  ⚪ |  ⚪ |  ⚪ |
 | list-bucket-analytics-configurations |  ⚪ |  ⚪ |  ⚪ |
 | list-bucket-intelligent-tiering-configurations |  ⚪ |  ⚪ |  ⚪ |
 | list-bucket-inventory-configurations |  ⚪ |  ⚪ |  ⚪ |
 | list-bucket-metrics-configurations |  ⚪ |  ⚪ |  ⚪ |
-| get-object-torrent |  ⚪ |  ⚪ |  ⚪ |
-| get-public-access-block |  ⚪ |  ⚪ |  ⚪ |
 | put-bucket-accelerate-configuration |  ⚪ |  ⚪ |  ⚪ |
 | put-bucket-analytics-configuration |  ⚪ |  ⚪ |  ⚪ |
 | put-bucket-cors |  ⚪ |  ⚪ |  ⚪ |
