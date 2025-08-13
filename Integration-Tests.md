@@ -134,7 +134,7 @@ The tests can be run directly if all of the dependencies are available, or can c
 | put-bucket-request-payment |  ⚪ |  ⚪ |  ⚪ |
 | put-bucket-website |  ⚪ |  ⚪ |  ⚪ |
 | put-public-access-block |  ⚪ |  ⚪ |  ⚪ |
-| write-get-object-response |  ⚪ |  ⚪ |  ⚪ | Does not use normal S3 (bucket, key) endpoints |
+| write-get-object-response |  ⚪ |  ⚪ |  ⚪ | Does not use normal S3 bucket and key endpoints |
 
 ## Test failure notes
 The s3cmd generate presign URL does not appear to provide all required request headers, see [#478](https://github.com/versity/versitygw/issues/478).
