@@ -89,7 +89,7 @@ The tests can be run directly if all of the dependencies are available, or can c
 (open an issue to request functionality)
 
 | API | aws-cli s3api | s3cmd | mc | Notes |
-| :---: | :-------: | :-----: | :--: |
+| :---: | :-------: | :-----: | :--: | :--: |
 | delete-bucket-analytics-configuration |  ⚪ |  ⚪ |  ⚪ |
 | delete-bucket-cors |  ⚪ |  ⚪ |  ⚪ |
 | delete-bucket-encryption |  ⚪ |  ⚪ |  ⚪ |
