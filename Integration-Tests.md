@@ -88,7 +88,7 @@ The tests can be run directly if all of the dependencies are available, or can c
 ### s3 api ops not expected to be used by gateway
 (open an issue to request functionality)
 
-| API | aws-cli s3api | s3cmd | mc |
+| API | aws-cli s3api | s3cmd | mc | Notes |
 | :---: | :-------: | :-----: | :--: |
 | delete-bucket-analytics-configuration |  ⚪ |  ⚪ |  ⚪ |
 | delete-bucket-cors |  ⚪ |  ⚪ |  ⚪ |
@@ -114,7 +114,7 @@ The tests can be run directly if all of the dependencies are available, or can c
 | get-bucket-replication |  ⚪ |  ⚪ |  ⚪ |
 | get-bucket-request-payment |  ⚪ |  ⚪ |  ⚪ |
 | get-bucket-website |  ⚪ |  ⚪ |  ⚪ |
-| get-object-torrent |  ⚪ |  ⚪ |  ⚪ |
+| get-object-torrent |  ⚪ |  ⚪ |  ⚪ | No longer supported, but still in S3's documentation with no explanation |
 | get-public-access-block |  ⚪ |  ⚪ |  ⚪ |
 | list-bucket-analytics-configurations |  ⚪ |  ⚪ |  ⚪ |
 | list-bucket-intelligent-tiering-configurations |  ⚪ |  ⚪ |  ⚪ |
