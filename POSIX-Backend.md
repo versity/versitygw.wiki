@@ -22,6 +22,17 @@ The POSIX backend stores S3 objects within a filesystem.
 ✅ Delete Bucket Tags<br>
 ✅ Get Bucket Policy<br>
 ✅ Put Bucket Policy<br>
+✅ Delete Bucket Policy<br>
+✅ Put Object Lock Configuration<br>
+✅ Get Object Lock Configuration<br>
+✅ Put Bucket Ownership Controls<br>
+✅ Get Bucket Ownership Controls<br>
+✅ Delete Bucket Ownership Controls<br>
+✅ Put Bucket Cors<br>
+✅ Get Bucket Cors<br>
+✅ Delete Bucket Cors<br>
+✅ Change Bucket Owner<br>
+✅ List Buckets And Owners<br>
 🧪 Put Bucket Versioning<br>
 🧪 Get Bucket Versioning
 
@@ -40,8 +51,6 @@ The POSIX backend stores S3 objects within a filesystem.
 ✅ Get Object Tags<br>
 ✅ Delete Object Tags<br>
 ✅ Copy Object<br>
-✅ Put Object Lock Configuration<br>
-✅ Get Object Lock Configuration<br>
 ✅ Put Object Legal Hold<br>
 ✅ Get Object Legal Hold<br>
 ✅ Put Object Retention<br>
