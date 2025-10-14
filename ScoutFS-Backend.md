@@ -27,8 +27,8 @@ Because of the complete-multipart-upload optimizations, it is recommended to alw
 ✅ Delete Bucket Tags<br>
 ✅ Get Bucket Policy<br>
 ✅ Put Bucket Policy<br>
-❌ Put Bucket Versioning<br>
-❌ Get Bucket Versioning
+✅ Put Bucket Versioning<br>
+✅ Get Bucket Versioning
 
 </td>
 <td valign="top">
@@ -38,6 +38,7 @@ Because of the complete-multipart-upload optimizations, it is recommended to alw
 ✅ Delete Objects<br>
 ✅ Get Object<br>
 ✅ Get Object Headers<br>
+✅ List Object Versions<br>
 ✅ List Objects<br>
 ✅ List Objects (v2)<br>
 ✅ Set Object Tags<br>
@@ -53,7 +54,6 @@ Because of the complete-multipart-upload optimizations, it is recommended to alw
 ✅ Restore Object<br>
 ❌ Set Object ACL<br>
 ❌ Get Object ACL<br>
-❌ List Object Versions<br>
 ❌ Select Object Content
 
 </td>
