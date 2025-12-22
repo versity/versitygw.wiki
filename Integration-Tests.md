@@ -40,6 +40,7 @@ The tests can be run directly if all of the dependencies are available, or can c
 | get-bucket-location | ❎ |  ✅ |  ✅ |  ✅ | ⚪ |
 | get-bucket-ownership-controls | ❎ |  ✅ |  ❎ |  ❎ | ✅ |
 | get-bucket-policy | ❎ | ✅ | ✅ | ✅ | ✅ |
+| get-bucket-policy-status |  ⚪ |  ⚪ |  ⚪ | ⚪ | ⚪ |
 | get-bucket-tagging | ❎ | ✅ | ❎ | ✅ | ✅ |
 | get-bucket-versioning | ❎ |  ✅ |  ❎ |  ❎ | ✅ |
 | get-object | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -110,7 +111,6 @@ The tests can be run directly if all of the dependencies are available, or can c
 | get-bucket-logging |  ⚪ |  ⚪ |  ⚪ |
 | get-bucket-metrics-configuration |  ⚪ |  ⚪ |  ⚪ |
 | get-bucket-notification-configuration |  ⚪ |  ⚪ |  ⚪ |
-| get-bucket-policy-status |  ⚪ |  ⚪ |  ⚪ |
 | get-bucket-replication |  ⚪ |  ⚪ |  ⚪ |
 | get-bucket-request-payment |  ⚪ |  ⚪ |  ⚪ |
 | get-bucket-website |  ⚪ |  ⚪ |  ⚪ |
