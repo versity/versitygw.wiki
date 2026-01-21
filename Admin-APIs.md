@@ -778,3 +778,179 @@ func parseApiError(body []byte) error {
 }
 
 ```
+
+## Create Bucket
+
+This admin endpoint creates a new S3 bucket on behalf of a specified IAM user.
+It behaves identically to the standard **S3 CreateBucket API**, but the bucket owner is explicitly determined by the `x-vgw-owner` request header, which must contain the access key ID of the intended bucket owner.
+
+### Request
+
+* Method: PATCH
+* Endpoint: `/:bucket/create`
+* Headers:
+
+  * `x-vgw-owner` – access key ID of the new bucket owner (required)
+
+### Request Body
+
+The request body is optional. When provided, it must follow the standard S3 CreateBucket configuration format:
+
+```xml
+<CreateBucketConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
+    <LocationConstraint>string</LocationConstraint>
+    <Tags>
+        <Tag>
+            <Key>string</Key>
+            <Value>string</Value>
+        </Tag>
+    </Tags>
+</CreateBucketConfiguration>
+```
+
+### Response Syntax
+
+```
+HTTP/1.1 201
+```
+
+### Error Responses
+
+* `XAdminInvalidRequest` – missing or empty `x-vgw-owner` header
+* `XAdminUserNotFound` – no user exists with the provided owner access key ID
+* `InternalError` – an internal error occurred
+* All standard **S3 CreateBucket** API errors may also be returned, depending on request semantics
+
+### Notes
+
+* This action maps directly to the native **S3 CreateBucket** operation.
+* The owner of the bucket is overridden to the IAM user specified via `x-vgw-owner`.
+* The admin CLI command accepts flags similar to `aws s3api create-bucket`.
+* See AWS documentation for reference:
+  [https://docs.aws.amazon.com/cli/latest/reference/s3api/create-bucket.html](https://docs.aws.amazon.com/cli/latest/reference/s3api/create-bucket.html)
+* The `--create-bucket-configuration` flag supports only:
+
+  * `LocationConstraint`
+  * `Tags`
+
+### Example Usage
+
+#### versitygw admin CLI
+
+```
+versitygw admin -a <admin_access_key_id> -s <admin_secret_access_key> \
+  -er http://127.0.0.1:7070 create-bucket \
+  --owner <owner_access_key_id> \
+  --bucket test-bucket
+```
+
+#### Programmatically with Go
+
+```go
+package main
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/xml"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"time"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	v4 "github.com/aws/aws-sdk-go-v2/aws/signer/v4"
+	"github.com/aws/smithy-go"
+)
+
+const (
+	adminEndpoint = "http://127.0.0.1:7070"
+	adminAccess   = "admin_access_key_id"
+	adminSecret   = "admin_secret_access_key"
+	serverRegion  = "us-east-1"
+)
+
+type Tag struct {
+	Key   string `xml:"Key"`
+	Value string `xml:"Value"`
+}
+
+type CreateBucketConfiguration struct {
+	XMLName            xml.Name `xml:"CreateBucketConfiguration"`
+	Xmlns              string   `xml:"xmlns,attr"`
+	LocationConstraint string   `xml:"LocationConstraint,omitempty"`
+	Tags               []Tag    `xml:"Tags>Tag,omitempty"`
+}
+
+func main() {
+	bucket := "test-bucket"
+	owner := "owner_access_key_id"
+
+	cfg := CreateBucketConfiguration{
+		Xmlns:              "http://s3.amazonaws.com/doc/2006-03-01/",
+		LocationConstraint: "us-east-1",
+		Tags: []Tag{
+			{Key: "env", Value: "test"},
+		},
+	}
+
+	cfgxml, err := xml.Marshal(cfg)
+	if err != nil {
+		log.Fatalf("failed to serialize config: %v\n", err)
+	}
+
+	req, err := http.NewRequest(
+		http.MethodPatch,
+		fmt.Sprintf("%v/%v/create", adminEndpoint, bucket),
+		bytes.NewBuffer(cfgxml),
+	)
+	if err != nil {
+		log.Fatalf("failed to create request: %v\n", err)
+	}
+
+	req.Header.Set("x-vgw-owner", owner)
+
+	hashedPayload := sha256.Sum256(cfgxml)
+	payloadHash := hex.EncodeToString(hashedPayload[:])
+	req.Header.Set("X-Amz-Content-Sha256", payloadHash)
+
+	signer := v4.NewSigner()
+
+	if err := signer.SignHTTP(
+		req.Context(),
+		aws.Credentials{AccessKeyID: adminAccess, SecretAccessKey: adminSecret},
+		req,
+		payloadHash,
+		"s3",
+		serverRegion,
+		time.Now(),
+	); err != nil {
+		log.Fatalf("failed to sign the request: %v\n", err)
+	}
+
+	client := &http.Client{}
+
+	resp, err := client.Do(req)
+	if err != nil {
+		log.Fatalf("failed to send the request: %v\n", err)
+	}
+
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 {
+		body, _ := io.ReadAll(resp.Body)
+		log.Fatalln(parseApiError(body))
+	}
+}
+
+func parseApiError(body []byte) error {
+	var apiErr smithy.GenericAPIError
+	if err := xml.Unmarshal(body, &apiErr); err != nil {
+		apiErr.Code = "InternalServerError"
+		apiErr.Message = err.Error()
+	}
+	return &apiErr
+}
+```
