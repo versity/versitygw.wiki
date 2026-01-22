@@ -24,6 +24,7 @@ The endpoint allows to create a new IAM user account.
     <Role> role </Role>
     <UserID> number </UserID>
     <GroupID> number </GroupID>
+    <ProjectID number </ProjectID>
 </Account>
 ```
 
@@ -35,6 +36,7 @@ The endpoint allows to create a new IAM user account.
 | Role | string(user/userplus/admin) | user role | yes |
 | UserID | number | user id | no |
 | GroupID | number | user group id | no |
+| ProjectID | number | project id | no |
 
 ### Response Syntax
 
@@ -54,7 +56,7 @@ HTTP/1.1 201
 
 **versitygw admin CLI**
 ```
-versitygw admin -a <admin_access_key_id> -s <admin_secret_access_key> -er http://127.0.0.1:7070 create-user -a <user_access_key_id> -s <user_secret_access_key> -r <user_role> -ui <user_userID> -gi <user_groupID>
+versitygw admin -a <admin_access_key_id> -s <admin_secret_access_key> -er http://127.0.0.1:7070 create-user -a <user_access_key_id> -s <user_secret_access_key> -r <user_role> -ui <user_userID> -gi <user_groupID> -pi <user_projectID>
 ```
 
 **Programmatically with Go**
@@ -85,20 +87,22 @@ const (
 )
 
 type Account struct {
-	Access  string `xml:"Access"`
-	Secret  string `xml:"Secret"`
-	Role    string `xml:"Role"`
-	UserID  int    `xml:"UserID"`
-	GroupID int    `xml:"GroupID"`
+	Access    string `xml:"Access"`
+	Secret    string `xml:"Secret"`
+	Role      string `xml:"Role"`
+	UserID    int    `xml:"UserID"`
+	GroupID   int    `xml:"GroupID"`
+	ProjectID int    `xml:"ProjectID"`
 }
 
 func main() {
 	acc := Account{
-		Access:  "test_user_1",
-		Secret:  "test_user_1_secret",
-		Role:    "user",
-		UserID:  1,
-		GroupID: 3,
+		Access:    "test_user_1",
+		Secret:    "test_user_1_secret",
+		Role:      "user",
+		UserID:    1,
+		GroupID:   3,
+		ProjectID: 2,
 	}
 
 	accxml, err := xml.Marshal(acc)
@@ -152,7 +156,6 @@ func parseApiError(body []byte) error {
 
 	return &apiErr
 }
-
 ```
 
 ## Delete User
@@ -262,7 +265,7 @@ func parseApiError(body []byte) error {
 
 ## Update User
 
-The endpoint allows to update `secret`, `userID`, `groupID` properties in an IAM user account.
+The endpoint allows to update `secret`, `userID`, `groupID`, `projectID` properties in an IAM user account.
 
 ### Request
 
@@ -278,6 +281,7 @@ The endpoint allows to update `secret`, `userID`, `groupID` properties in an IAM
     <Secret> string </Secret>
     <UserID> number </UserID>
     <GroupID> number </GroupID>
+    <ProjectID> number </ProjectID>
 </MutableProps>
 ```
 
@@ -287,6 +291,7 @@ The endpoint allows to update `secret`, `userID`, `groupID` properties in an IAM
 | Secret | string | user secret access key | no |
 | UserID | number | user id | no |
 | GroupID | number | user group id | no |
+| ProjectID | number | user project id | no |
 
 ### Response Syntax
 
@@ -306,7 +311,7 @@ HTTP/1.1 200
 
 **versitygw admin CLI**
 ```
-versitygw admin -a <admin_access_key_id> -s <admin_secret_access_key> -er http://127.0.0.1:7070 update-user -a <user_access_key_id> -s <user_secret_access_key> -ui <user_userID> -gi <user_groupID>
+versitygw admin -a <admin_access_key_id> -s <admin_secret_access_key> -er http://127.0.0.1:7070 update-user -a <user_access_key_id> -s <user_secret_access_key> -ui <user_userID> -gi <user_groupID> -pi <user_projectID>
 ```
 
 **Programmatically with Go**
@@ -337,9 +342,10 @@ const (
 )
 
 type MutableProps struct {
-	Secret  *string `xml:"Secret"`
-	UserID  *int    `xml:"UserID"`
-	GroupID *int    `xml:"GroupID"`
+	Secret    *string `xml:"Secret"`
+	UserID    *int    `xml:"UserID"`
+	GroupID   *int    `xml:"GroupID"`
+	ProjectID *int    `xml:"ProjectID"`
 }
 
 func main() {
@@ -347,11 +353,13 @@ func main() {
 	secret := "user_secret"
 	userId := 5
 	groupId := 12
+	projectId := 8
 
 	p := MutableProps{
-		Secret:  &secret,
-		UserID:  &userId,
-		GroupID: &groupId,
+		Secret:    &secret,
+		UserID:    &userId,
+		GroupID:   &groupId,
+		ProjectID: &projectId,
 	}
 
 	propsxml, err := xml.Marshal(p)
@@ -404,7 +412,6 @@ func parseApiError(body []byte) error {
 
 	return &apiErr
 }
-
 ```
 
 ## List Users
@@ -428,6 +435,7 @@ HTTP/1.1 200
         <Role> role </Role>
         <UserID> number </UserID>
         <GroupID> number </GroupID>
+        <ProjectID> number </ProjectID>
     </Account>
 </ListUserAccountsResult>
 ```
@@ -471,11 +479,12 @@ const (
 )
 
 type Account struct {
-	Access  string `xml:"Access"`
-	Secret  string `xml:"Secret"`
-	Role    string `xml:"Role"`
-	UserID  int    `xml:"UserID"`
-	GroupID int    `xml:"GroupID"`
+	Access    string `xml:"Access"`
+	Secret    string `xml:"Secret"`
+	Role      string `xml:"Role"`
+	UserID    int    `xml:"UserID"`
+	GroupID   int    `xml:"GroupID"`
+	ProjectID int    `xml:"ProjectID"`
 }
 
 type ListUserAccountsResult struct {
@@ -535,7 +544,6 @@ func parseApiError(body []byte) error {
 
 	return &apiErr
 }
-
 ```
 
 ## Change Bucket Owner
