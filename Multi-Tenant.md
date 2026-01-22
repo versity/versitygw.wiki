@@ -27,7 +27,7 @@ Note: The file is plan text JSON encoded fields and access is only protected wit
    --s3-iam-region value                   s3 IAM region (default: "us-east-1") [$VGW_S3_IAM_REGION]
    --s3-iam-bucket value                   s3 IAM bucket [$VGW_S3_IAM_BUCKET]
    --s3-iam-endpoint value                 s3 IAM endpoint [$VGW_S3_IAM_ENDPOINT]
-   --s3-iam-noverify                       s3 IAM disable ssl verification (default: false) [$VGW_S3_IAM_NO_VERIFY]
+   --s3-iam-noverify value                 s3 IAM disable ssl verification (default: false) [$VGW_S3_IAM_NO_VERIFY]
 ```
 
 The S3 IAM service is similar to the internal IAM service, but instead stores the account information JSON encoded in an S3 object. This should use a bucket that is not accessible to general users when using s3 backend to prevent access to account credentials. This IAM service is added for convenience, but is not considered as secure or scalable as a dedicated IAM service. This is generally useful when using s3proxy backend to not have other filesystem dependencies for the internal IAM service.
@@ -35,11 +35,11 @@ The S3 IAM service is similar to the internal IAM service, but instead stores th
 ## IAM Vault
 ```
    --iam-vault-endpoint-url value                  vault server url [$VGW_IAM_VAULT_ENDPOINT_URL]
-   --iam-vault-namespace                           vault server namespace [$VGW_IAM_VAULT_NAMESPACE]
+   --iam-vault-namespace value                     vault server namespace [$VGW_IAM_VAULT_NAMESPACE]
    --iam-vault-secret-storage-path value           vault server secret storage path [$VGW_IAM_VAULT_SECRET_STORAGE_PATH]
-   --iam-vault-secret-storage-namespace            vault server secret storage namespace [$VGW_IAM_VAULT_SECRET_STORAGE_NAMESPACE]
-   --iam-vault-auth-method                         vault server auth method [$VGW_IAM_VAULT_AUTH_METHOD]
-   --iam-vault-auth-namespace                      vault server auth namespace [$VGW_IAM_VAULT_AUTH_NAMESPACE]
+   --iam-vault-secret-storage-namespace value      vault server secret storage namespace [$VGW_IAM_VAULT_SECRET_STORAGE_NAMESPACE]
+   --iam-vault-auth-method value                   vault server auth method [$VGW_IAM_VAULT_AUTH_METHOD]
+   --iam-vault-auth-namespace value                vault server auth namespace [$VGW_IAM_VAULT_AUTH_NAMESPACE]
    --iam-vault-mount-path value                    vault server mount path [$VGW_IAM_VAULT_MOUNT_PATH]
    --iam-vault-root-token value                    vault server root token [$VGW_IAM_VAULT_ROOT_TOKEN]
    --iam-vault-role-id value                       vault server user role id [$VGW_IAM_VAULT_ROLE_ID]
@@ -68,8 +68,8 @@ The tenant access key, secret key, role, uid, and gid are mapped to LDAP attribu
    --iam-ldap-role-atr value               ldap server user role attribute name [$VGW_IAM_LDAP_ROLE_ATR]
    --iam-ldap-user-id-atr value            ldap server user id attribute name [$VGW_IAM_LDAP_USER_ID_ATR]
    --iam-ldap-group-id-atr value           ldap server user group id attribute name [$VGW_IAM_LDAP_GROUP_ID_ATR]
-   --iam-ldap-project-id-atr               ldap server user project id attribute name [$VGW_IAM_LDAP_PROJECT_ID_ATR]
-   --iam-ldap-tls-skip-verify.             disable TLS certificate verification for LDAP connections (insecure, for self-signed certificates) [$VGW_IAM_LDAP_TLS_SKIP_VERIFY]
+   --iam-ldap-project-id-atr value         ldap server user project id attribute name [$VGW_IAM_LDAP_PROJECT_ID_ATR]
+   --iam-ldap-tls-skip-verify value        disable TLS certificate verification for LDAP connections (insecure, for self-signed certificates) [$VGW_IAM_LDAP_TLS_SKIP_VERIFY]
 ```
 
 Using the admin API to manage accounts is optional in the LDAP case. It is fine to manage users directly in LDAP, and only allow the gateway to have read permissions to the directory service. If the admin API is used for user management, then the gateway must have permissions to modify, add, and remove accounts within the directory service. 
@@ -80,8 +80,7 @@ Using the admin API to manage accounts is optional in the LDAP case. It is fine 
    --ipa-vault-name value                          A name of the user vault containing their secret [$VGW_IPA_VAULT_NAME]
    --ipa-user value                                Username used to connect to FreeIPA. Needs permissions to read user vault contents [$VGW_IPA_USER]
    --ipa-password value                            Password of the user used to connect to FreeIPA. [$VGW_IPA_PASSWORD]
-   --ipa-insecure                                  Verify TLS certificate of FreeIPA server. Default is 'true'. (default: false) [$VGW_IPA_INSECURE]
-   --ipa-debug                                     FreeIPA IAM debug output (default: false) [$VGW_IPA_DEBUG]
+   --ipa-insecure value                            Verify TLS certificate of FreeIPA server. Default is 'true'. (default: false) [$VGW_IPA_INSECURE]
 ```
 
 The FreeIPA IAM service uses a [FreeIPA](https://www.freeipa.org) server to host user accounts and roles. This IAM service only implements the account retrievals, and does not allow for user management using `versitygw admin` commands. The accounts must be managed directly with the FreeIPA server.
@@ -92,6 +91,12 @@ The FreeIPA IAM service uses a [FreeIPA](https://www.freeipa.org) server to host
    --iam-cache-prune value                 local iam cache cleanup interval (seconds) (default: 3600) [$VGW_IAM_CACHE_PRUNE]
 ```
 The IAM cache is intended to ease the load on the IAM service and increase the Gateway performance by caching accounts and credentials for the TTL time interval. Disabling this will cause a request to the configured IAM service for each incoming request in order to retrieve the corresponding account credentials. The cache is enabled by default. The TTL specifies how long to cache credentials, and the prune value determines the interval for expired entries to be removed from the cache. Increasing the TTL may lessen the load on the IAM service backend, but will increase the time the gateway will have out of date account info until the next interval. Decreasing the prune interval may reduce memory use at the cost of added CPU to check cache expirations.
+
+### IAM debug mode
+The debug log mode for IAM can be enabled with:
+```
+   --iam-debug enable IAM debug output [$VGW_IAM_DEBUG]
+```
 
 # User Management
 The admin and user accounts are managed through the versitygw admin API.  The easiest way to access this is with the versitygw command itself. The following commands assume the root or admin access key is `myaccess` and secret key is `mysecret`.  Adjust these and account details as needed. You can alternatively set `ADMIN_ACCESS_KEY`, `ADMIN_SECRET_KEY`, and `ADMIN_ENDPOINT_URL` environment variables instead of having to specify `--access`, `--secret`, and `--endpoint-url` respectively each time.
