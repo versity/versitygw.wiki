@@ -33,16 +33,16 @@ The tests can be run directly if all of the dependencies are available, or can c
 | delete-bucket-cors |  ⚪ |  ⚪ |  ⚪ | ⚪ |
 | delete-bucket-ownership-controls | ⚪ | ⚪ | ⚪ | ⚪ | ⚪ | Appears to work in REST, but no official test yet |
 | delete-bucket-policy | ❎ | ✅ | ✅ | ✅ | ✅ |
-| delete-bucket-tagging | ❎ |  ✅ |  ❎ |  ✅ | ⚪ |
+| delete-bucket-tagging | ❎ |  ✅ |  ❎ |  ✅ | ✅ |
 | delete-object | ✅ | ✅ | ✅ | ✅ | ✅ |
 | delete-object-tagging | ❎ | ✅  |  ❎ |  ✅ | ✅ |
 | delete-objects | ✅ | ✅ | ✅ | ✅ | ✅ | Refers to recursive deletion for **aws-cli s3**, **s3cmd**, and **mc** |
 | get-bucket-acl | ❎ | ✅ | ❗ | ❎ | ✅ | Data successfully retrieved in **s3cmd**, but needs to be parsed and verified **NOTE:** awaiting changes for the underlying command before testing |
 | get-bucket-cors |  ⚪ |  ⚪ |  ⚪ | ⚪ |
-| get-bucket-location | ❎ |  ✅ |  ✅ |  ✅ | ⚪ |
+| get-bucket-location | ❎ |  ✅ |  ✅ |  ✅ | ✅ |
 | get-bucket-ownership-controls | ❎ |  ✅ |  ❎ |  ❎ | ✅ |
 | get-bucket-policy | ❎ | ✅ | ✅ | ✅ | ✅ |
-| get-bucket-policy-status |  ⚪ |  ⚪ |  ⚪ | ⚪ | ⚪ |
+| get-bucket-policy-status |  ⚪ |  ⚪ |  ⚪ | ⚪ | ✅ |
 | get-bucket-tagging | ❎ | ✅ | ❎ | ✅ | ✅ |
 | get-bucket-versioning | ❎ |  ✅ |  ❎ |  ❎ | ✅ |
 | get-object | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -51,7 +51,7 @@ The tests can be run directly if all of the dependencies are available, or can c
 | get-object-legal-hold | ❎ |  ✅ | ❎ | ❎ | ✅ |
 | get-object-lock-configuration | ❎ |  ✅ | ❎ |  ❎ | ✅ |
 | get-object-retention | ❎ |  ✅ |  ❎ |  ❎ | ✅ |
-| get-object-tagging | ❎ | ✅ | ⚪ | ✅ | ⚪ |
+| get-object-tagging | ❎ | ✅ | ⚪ | ✅ | ✅ |
 | head-bucket | ❎ | ✅ | ✅ | ✅ | ✅ |
 | head-object | ❎ | ✅ | ✅ | ✅ | ✅ |
 | list-buckets | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -71,7 +71,7 @@ The tests can be run directly if all of the dependencies are available, or can c
 | put-object-legal-hold | ❎ |  ✅ |  ❎ |  ❎ | ✅ |
 | put-object-lock-configuration | ❎ |  ✅ |  ❎ |  ❎ | ✅ |
 | put-object-retention | ❎ |  ✅ |  ❎ |  ❎ | ✅ |
-| put-object-tagging | ❎ | ✅ | ❎ | ✅ | ⚪ |
+| put-object-tagging | ❎ | ✅ | ❎ | ✅ | ✅ |
 | restore-object | ❎ |  ❎ |  ❎ |  ❎ | ❎ |  **As of May 20, 2024, not implemented** |
 | select-object-content | ❎ | ❎ | ❎ | ❎ | ❎ | **As of May 20, 2024, not implemented** |
 | upload-part | ❎ |  ✅ |  ❎ |  ❎ | ✅ |
