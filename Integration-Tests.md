@@ -30,6 +30,7 @@ The tests can be run directly if all of the dependencies are available, or can c
 | create-bucket | ✅ | ✅ | ✅ | ✅ | ✅ |
 | create-multipart-upload | ❎ | ✅ | ❎ | ❎ | ✅ | **versitygw** has no multipart upload size minimum |
 | delete-bucket | ✅ | ✅ | ✅ | ✅ | ✅ |
+| delete-bucket-cors |  ⚪ |  ⚪ |  ⚪ | ⚪ |
 | delete-bucket-ownership-controls | ⚪ | ⚪ | ⚪ | ⚪ | ⚪ | Appears to work in REST, but no official test yet |
 | delete-bucket-policy | ❎ | ✅ | ✅ | ✅ | ✅ |
 | delete-bucket-tagging | ❎ |  ✅ |  ❎ |  ✅ | ⚪ |
@@ -37,6 +38,7 @@ The tests can be run directly if all of the dependencies are available, or can c
 | delete-object-tagging | ❎ | ✅  |  ❎ |  ✅ | ✅ |
 | delete-objects | ✅ | ✅ | ✅ | ✅ | ✅ | Refers to recursive deletion for **aws-cli s3**, **s3cmd**, and **mc** |
 | get-bucket-acl | ❎ | ✅ | ❗ | ❎ | ✅ | Data successfully retrieved in **s3cmd**, but needs to be parsed and verified **NOTE:** awaiting changes for the underlying command before testing |
+| get-bucket-cors |  ⚪ |  ⚪ |  ⚪ | ⚪ |
 | get-bucket-location | ❎ |  ✅ |  ✅ |  ✅ | ⚪ |
 | get-bucket-ownership-controls | ❎ |  ✅ |  ❎ |  ❎ | ✅ |
 | get-bucket-policy | ❎ | ✅ | ✅ | ✅ | ✅ |
@@ -59,6 +61,7 @@ The tests can be run directly if all of the dependencies are available, or can c
 | list-objects-v2 | ❎ | ✅ | ❎ | ❎ | ✅ |
 | list-parts | ❎ | ✅ | ❎ | ❎ | ✅ |
 | put-bucket-acl | ❎ |  ✅ |  ❓ |  ❎ | ✅ | https://github.com/versity/versitygw/issues/561 **NOTE:** this command refers to changing the local bucket ACLs for versitygw users, not the remote ACLs on S3 **ANOTHER NOTE:** awaiting changes for the underlying command before testing |
+| put-bucket-cors |  ⚪ |  ⚪ |  ⚪ | ⚪ |
 | put-bucket-ownership-controls | ❎ |  ✅ |  ❎ |  ❎ | ✅ |
 | put-bucket-policy | ❎ | ✅ | ✅ | ✅ | ✅ |
 | put-bucket-tagging | ❎ | ✅ | ❎ | ✅ | ✅ |
@@ -93,7 +96,6 @@ The tests can be run directly if all of the dependencies are available, or can c
 | API | aws-cli s3api | s3cmd | mc | REST | Notes |
 | :---: | :-------: | :-----: | :--: | :--: | :--: |
 | delete-bucket-analytics-configuration |  ⚪ |  ⚪ |  ⚪ | ✅ |
-| delete-bucket-cors |  ⚪ |  ⚪ |  ⚪ | ⚪ |
 | delete-bucket-encryption |  ⚪ |  ⚪ |  ⚪ | ✅ |
 | delete-bucket-intelligent-tiering-configuration |  ⚪ |  ⚪ |  ⚪ | ✅ |
 | delete-bucket-inventory-configuration |  ⚪ |  ⚪ |  ⚪ | ✅ |
@@ -104,7 +106,6 @@ The tests can be run directly if all of the dependencies are available, or can c
 | delete-public-access-block |  ⚪ |  ⚪ |  ⚪ | ✅ |
 | get-bucket-accelerate-configuration |  ⚪ |  ⚪ |  ⚪ | ✅ |
 | get-bucket-analytics-configuration |  ⚪ |  ⚪ |  ⚪ | ✅ |
-| get-bucket-cors |  ⚪ |  ⚪ |  ⚪ | ⚪ |
 | get-bucket-encryption |  ⚪ |  ⚪ |  ⚪ | ✅ |
 | get-bucket-intelligent-tiering-configuration |  ⚪ |  ⚪ |  ⚪ | ✅ |
 | get-bucket-inventory-configuration |  ⚪ |  ⚪ |  ⚪ | ✅ |
@@ -123,7 +124,6 @@ The tests can be run directly if all of the dependencies are available, or can c
 | list-bucket-metrics-configurations |  ⚪ |  ⚪ |  ⚪ | ✅ |
 | put-bucket-accelerate-configuration |  ⚪ |  ⚪ |  ⚪ | ✅ |
 | put-bucket-analytics-configuration |  ⚪ |  ⚪ |  ⚪ | ✅ |
-| put-bucket-cors |  ⚪ |  ⚪ |  ⚪ | ⚪ |
 | put-bucket-encryption |  ⚪ |  ⚪ |  ⚪ | ✅ |
 | put-bucket-intelligent-tiering-configuration |  ⚪ |  ⚪ |  ⚪ | ✅ |
 | put-bucket-inventory-configuration |  ⚪ |  ⚪ |  ⚪ | ✅ |
@@ -132,7 +132,7 @@ The tests can be run directly if all of the dependencies are available, or can c
 | put-bucket-metrics-configuration |  ⚪ |  ⚪ |  ⚪ | ✅ |
 | put-bucket-notification-configuration |  ⚪ |  ⚪ |  ⚪ | ✅ |
 | put-bucket-replication |  ⚪ |  ⚪ |  ⚪ | ✅ |
-| put-bucket-request-payment |  ⚪ |  ⚪ |  ⚪ |
+| put-bucket-request-payment |  ⚪ |  ⚪ |  ⚪ | ✅ |
 | put-bucket-website |  ⚪ |  ⚪ |  ⚪ | ✅ |
 | put-public-access-block |  ⚪ |  ⚪ |  ⚪ | ✅ |
 | write-get-object-response |  ⚪ |  ⚪ |  ⚪ | ❎ | Does not use normal S3 bucket and key endpoints |
