@@ -88,53 +88,54 @@ The tests can be run directly if all of the dependencies are available, or can c
 
 ### s3 api ops not expected to be used by gateway
 (open an issue to request functionality)
+(NOTE:  a checkmark below means the command has been tested as not implemented
 
-| API | aws-cli s3api | s3cmd | mc | Notes |
+| API | aws-cli s3api | s3cmd | mc | REST | Notes |
 | :---: | :-------: | :-----: | :--: | :--: |
-| delete-bucket-analytics-configuration |  ⚪ |  ⚪ |  ⚪ |
-| delete-bucket-cors |  ⚪ |  ⚪ |  ⚪ |
-| delete-bucket-encryption |  ⚪ |  ⚪ |  ⚪ |
-| delete-bucket-intelligent-tiering-configuration |  ⚪ |  ⚪ |  ⚪ |
-| delete-bucket-inventory-configuration |  ⚪ |  ⚪ |  ⚪ |
-| delete-bucket-lifecycle |  ⚪ |  ⚪ |  ⚪ |
-| delete-bucket-metrics-configuration |  ⚪ |  ⚪ |  ⚪ |
-| delete-bucket-replication |  ⚪ |  ⚪ |  ⚪ |
-| delete-bucket-website |  ⚪ |  ⚪ |  ⚪ |
-| delete-public-access-block |  ⚪ |  ⚪ |  ⚪ |
-| get-bucket-accelerate-configuration |  ⚪ |  ⚪ |  ⚪ |
-| get-bucket-analytics-configuration |  ⚪ |  ⚪ |  ⚪ |
-| get-bucket-cors |  ⚪ |  ⚪ |  ⚪ |
-| get-bucket-encryption |  ⚪ |  ⚪ |  ⚪ |
-| get-bucket-intelligent-tiering-configuration |  ⚪ |  ⚪ |  ⚪ |
-| get-bucket-inventory-configuration |  ⚪ |  ⚪ |  ⚪ |
-| get-bucket-lifecycle-configuration |  ⚪ |  ⚪ |  ⚪ |
-| get-bucket-logging |  ⚪ |  ⚪ |  ⚪ |
-| get-bucket-metrics-configuration |  ⚪ |  ⚪ |  ⚪ |
-| get-bucket-notification-configuration |  ⚪ |  ⚪ |  ⚪ |
-| get-bucket-replication |  ⚪ |  ⚪ |  ⚪ |
-| get-bucket-request-payment |  ⚪ |  ⚪ |  ⚪ |
-| get-bucket-website |  ⚪ |  ⚪ |  ⚪ |
-| get-object-torrent |  ⚪ |  ⚪ |  ⚪ | No longer supported, but still in S3's documentation with no explanation |
-| get-public-access-block |  ⚪ |  ⚪ |  ⚪ |
-| list-bucket-analytics-configurations |  ⚪ |  ⚪ |  ⚪ |
-| list-bucket-intelligent-tiering-configurations |  ⚪ |  ⚪ |  ⚪ |
-| list-bucket-inventory-configurations |  ⚪ |  ⚪ |  ⚪ |
-| list-bucket-metrics-configurations |  ⚪ |  ⚪ |  ⚪ |
-| put-bucket-accelerate-configuration |  ⚪ |  ⚪ |  ⚪ |
-| put-bucket-analytics-configuration |  ⚪ |  ⚪ |  ⚪ |
-| put-bucket-cors |  ⚪ |  ⚪ |  ⚪ |
-| put-bucket-encryption |  ⚪ |  ⚪ |  ⚪ |
-| put-bucket-intelligent-tiering-configuration |  ⚪ |  ⚪ |  ⚪ |
-| put-bucket-inventory-configuration |  ⚪ |  ⚪ |  ⚪ |
-| put-bucket-lifecycle-configuration |  ⚪ |  ⚪ |  ⚪ |
-| put-bucket-logging |  ⚪ |  ⚪ |  ⚪ |
-| put-bucket-metrics-configuration |  ⚪ |  ⚪ |  ⚪ |
-| put-bucket-notification-configuration |  ⚪ |  ⚪ |  ⚪ |
-| put-bucket-replication |  ⚪ |  ⚪ |  ⚪ |
+| delete-bucket-analytics-configuration |  ⚪ |  ⚪ |  ⚪ | ✅ |
+| delete-bucket-cors |  ⚪ |  ⚪ |  ⚪ | ⚪ |
+| delete-bucket-encryption |  ⚪ |  ⚪ |  ⚪ | ✅ |
+| delete-bucket-intelligent-tiering-configuration |  ⚪ |  ⚪ |  ⚪ | ✅ |
+| delete-bucket-inventory-configuration |  ⚪ |  ⚪ |  ⚪ | ✅ |
+| delete-bucket-lifecycle |  ⚪ |  ⚪ |  ⚪ | ✅ |
+| delete-bucket-metrics-configuration |  ⚪ |  ⚪ |  ⚪ | ✅ |
+| delete-bucket-replication |  ⚪ |  ⚪ |  ⚪ | ✅ |
+| delete-bucket-website |  ⚪ |  ⚪ |  ⚪ | ✅ |
+| delete-public-access-block |  ⚪ |  ⚪ |  ⚪ | ✅ |
+| get-bucket-accelerate-configuration |  ⚪ |  ⚪ |  ⚪ | ✅ |
+| get-bucket-analytics-configuration |  ⚪ |  ⚪ |  ⚪ | ✅ |
+| get-bucket-cors |  ⚪ |  ⚪ |  ⚪ | ⚪ |
+| get-bucket-encryption |  ⚪ |  ⚪ |  ⚪ | ✅ |
+| get-bucket-intelligent-tiering-configuration |  ⚪ |  ⚪ |  ⚪ | ✅ |
+| get-bucket-inventory-configuration |  ⚪ |  ⚪ |  ⚪ | ✅ |
+| get-bucket-lifecycle-configuration |  ⚪ |  ⚪ |  ⚪ | ✅ |
+| get-bucket-logging |  ⚪ |  ⚪ |  ⚪ | ✅ |
+| get-bucket-metrics-configuration |  ⚪ |  ⚪ |  ⚪ | ✅ |
+| get-bucket-notification-configuration |  ⚪ |  ⚪ |  ⚪ | ✅ |
+| get-bucket-replication |  ⚪ |  ⚪ |  ⚪ | ✅ |
+| get-bucket-request-payment |  ⚪ |  ⚪ |  ⚪ | ✅ |
+| get-bucket-website |  ⚪ |  ⚪ |  ⚪ | ✅ |
+| get-object-torrent |  ⚪ |  ⚪ |  ⚪ | ❎ | No longer supported, but still in S3's documentation with no explanation |
+| get-public-access-block |  ⚪ |  ⚪ |  ⚪ | ✅ |
+| list-bucket-analytics-configurations |  ⚪ |  ⚪ |  ⚪ | ✅ |
+| list-bucket-intelligent-tiering-configurations |  ⚪ |  ⚪ |  ⚪ | ✅ |
+| list-bucket-inventory-configurations |  ⚪ |  ⚪ |  ⚪ | ✅ |
+| list-bucket-metrics-configurations |  ⚪ |  ⚪ |  ⚪ | ✅ |
+| put-bucket-accelerate-configuration |  ⚪ |  ⚪ |  ⚪ | ✅ |
+| put-bucket-analytics-configuration |  ⚪ |  ⚪ |  ⚪ | ✅ |
+| put-bucket-cors |  ⚪ |  ⚪ |  ⚪ | ⚪ |
+| put-bucket-encryption |  ⚪ |  ⚪ |  ⚪ | ✅ |
+| put-bucket-intelligent-tiering-configuration |  ⚪ |  ⚪ |  ⚪ | ✅ |
+| put-bucket-inventory-configuration |  ⚪ |  ⚪ |  ⚪ | ✅ |
+| put-bucket-lifecycle-configuration |  ⚪ |  ⚪ |  ⚪ | ✅ |
+| put-bucket-logging |  ⚪ |  ⚪ |  ⚪ | ✅ |
+| put-bucket-metrics-configuration |  ⚪ |  ⚪ |  ⚪ | ✅ |
+| put-bucket-notification-configuration |  ⚪ |  ⚪ |  ⚪ | ✅ |
+| put-bucket-replication |  ⚪ |  ⚪ |  ⚪ | ✅ |
 | put-bucket-request-payment |  ⚪ |  ⚪ |  ⚪ |
-| put-bucket-website |  ⚪ |  ⚪ |  ⚪ |
-| put-public-access-block |  ⚪ |  ⚪ |  ⚪ |
-| write-get-object-response |  ⚪ |  ⚪ |  ⚪ | Does not use normal S3 bucket and key endpoints |
+| put-bucket-website |  ⚪ |  ⚪ |  ⚪ | ✅ |
+| put-public-access-block |  ⚪ |  ⚪ |  ⚪ | ✅ |
+| write-get-object-response |  ⚪ |  ⚪ |  ⚪ | ❎ | Does not use normal S3 bucket and key endpoints |
 
 ## Test failure notes
 The s3cmd generate presign URL does not appear to provide all required request headers, see [#478](https://github.com/versity/versitygw/issues/478).
