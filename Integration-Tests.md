@@ -91,7 +91,7 @@ The tests can be run directly if all of the dependencies are available, or can c
 (NOTE:  a checkmark below means the command has been tested as not implemented
 
 | API | aws-cli s3api | s3cmd | mc | REST | Notes |
-| :---: | :-------: | :-----: | :--: | :--: |
+| :---: | :-------: | :-----: | :--: | :--: | :--: |
 | delete-bucket-analytics-configuration |  ⚪ |  ⚪ |  ⚪ | ✅ |
 | delete-bucket-cors |  ⚪ |  ⚪ |  ⚪ | ⚪ |
 | delete-bucket-encryption |  ⚪ |  ⚪ |  ⚪ | ✅ |
