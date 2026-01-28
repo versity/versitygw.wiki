@@ -91,7 +91,8 @@ The tests can be run directly if all of the dependencies are available, or can c
 
 ### s3 api ops not expected to be used by gateway
 (open an issue to request functionality)
-(NOTE:  a checkmark below means the command has been tested as not implemented
+
+(NOTE:  a checkmark below means the command has been tested as not implemented)
 
 | API | aws-cli s3api | s3cmd | mc | REST | Notes |
 | :---: | :-------: | :-----: | :--: | :--: | :--: |
