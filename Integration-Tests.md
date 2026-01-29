@@ -58,7 +58,7 @@ The tests can be run directly if all of the dependencies are available, or can c
 | list-multipart-uploads | ❎ | ✅ | ❎ | ❎ | ✅ |
 | list-object-versions | ❎ |  ❎ |  ❎ |  ❎ | ✅ |
 | list-objects | ✅ | ✅ | ✅ | ✅ | ✅ | For REST, virtual bucket URLs are not supported
-| list-objects-v2 | ❎ | ✅ | ❎ | ❎ | ✅ |
+| list-objects-v2 | ❎ | ✅ | ❎ | ❎ | ✅ | Needs to be double-checked in REST, may be missing |
 | list-parts | ❎ | ✅ | ❎ | ❎ | ✅ |
 | put-bucket-acl | ❎ |  ✅ |  ❓ |  ❎ | ✅ | https://github.com/versity/versitygw/issues/561 **NOTE:** this command refers to changing the local bucket ACLs for versitygw users, not the remote ACLs on S3 **ANOTHER NOTE:** awaiting changes for the underlying command before testing |
 | put-bucket-cors |  ⚪ |  ⚪ |  ⚪ | ⚪ |
