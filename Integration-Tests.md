@@ -31,7 +31,7 @@ The tests can be run directly if all of the dependencies are available, or can c
 | create-multipart-upload | ❎ | ✅ | ❎ | ❎ | ✅ | **versitygw** has no multipart upload size minimum |
 | delete-bucket | ✅ | ✅ | ✅ | ✅ | ✅ |
 | delete-bucket-cors |  ⚪ |  ⚪ |  ⚪ | ⚪ |
-| delete-bucket-ownership-controls | ⚪ | ⚪ | ⚪ | ⚪ | ⚪ | Appears to work in REST, but no official test yet |
+| delete-bucket-ownership-controls | ⚪ | ⚪ | ⚪ | ⚪ | ✅ | Appears to work in REST, but no official test yet |
 | delete-bucket-policy | ❎ | ✅ | ✅ | ✅ | ✅ |
 | delete-bucket-tagging | ❎ |  ✅ |  ❎ |  ✅ | ✅ |
 | delete-object | ✅ | ✅ | ✅ | ✅ | ✅ |
