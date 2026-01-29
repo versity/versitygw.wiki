@@ -50,7 +50,7 @@ The tests can be run directly if all of the dependencies are available, or can c
 | get-object-attributes | ❎ |  ✅ | ❎ |  ❎ | ✅ |
 | get-object-legal-hold | ❎ |  ✅ | ❎ | ❎ | ✅ |
 | get-object-lock-configuration | ❎ |  ✅ | ❎ |  ❎ | ✅ |
-| get-object-retention | ❎ |  ✅ |  ❎ |  ❎ | ✅ |
+| get-object-retention | ❎ |  ✅ |  ❎ |  ❎ | ✅ | Test only runs in debug mode, need to fix |
 | get-object-tagging | ❎ | ✅ | ⚪ | ✅ | ✅ |
 | head-bucket | ❎ | ✅ | ✅ | ✅ | ✅ |
 | head-object | ❎ | ✅ | ✅ | ✅ | ✅ |
