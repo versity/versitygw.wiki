@@ -73,7 +73,7 @@ The tests can be run directly if all of the dependencies are available, or can c
 | put-object-retention | ❎ |  ✅ |  ❎ |  ❎ | ✅ |
 | put-object-tagging | ❎ | ✅ | ❎ | ✅ | ✅ |
 | restore-object | ❎ |  ❎ |  ❎ |  ❎ | ❎ |  **As of May 20, 2024, not implemented** |
-| select-object-content | ❎ | ❎ | ❎ | ❎ | ❎ | **As of May 20, 2024, not implemented** |
+| select-object-content | ❎ | ❎ | ❎ | ❎ | ❎ | **As of May 20, 2024, not implemented** (and discontinued in 2024 with the exception of users already using this command, see https://aws.amazon.com/blogs/storage/how-to-optimize-querying-your-data-in-amazon-s3/) |
 | upload-part | ❎ |  ✅ |  ❎ |  ❎ | ✅ |
 | upload-part-copy | ❎ |  ✅ |  ❎ |  ❎ | ✅ |
 
