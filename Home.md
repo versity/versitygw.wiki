@@ -35,3 +35,8 @@ The Versity Gateway serves as a bridge between S3 clients and general storage sy
 * Collaborators include Los Alamos National Laboratory and the Pawsey Supercomputing Research Centre
 
 * Versity invites the community to contribute to the Versity Gateway's development, growth, and enhancement
+
+### WebGUI
+Get more details on the new WebGUI preview feature here: [WebGUI](./WebGUI)
+
+![admin-explorer](https://github.com/user-attachments/assets/e99db171-2c72-4d0f-8c8d-480a56e1c8a1)
