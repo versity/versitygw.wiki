@@ -145,6 +145,7 @@ The object explorer table displays the following information for each object:
 * **Modified** - Last modification timestamp
 * **Class** - Storage class for the object (e.g., STANDARD, GLACIER)
 * **Actions** - Quick access icons:
+  * **Versions** - Versions (if multiple versions exist); click to list/download/delete specific versions
   * **Info** - View detailed object information; set or modify tags and metadata
   * **Download** - Download the object to your local system
   * **Delete** - Delete the object or specific version
