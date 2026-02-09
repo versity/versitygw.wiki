@@ -26,6 +26,16 @@ This option will determine the S3 client endpoint to use.  For example `--port 1
 The `access` and `secret` options will specify the root account credentials. The root account is granted full authorization to all API requests after authentication. This is generally useful for creating user level buckets and assigning ACL grants. The `access` and `secret` options can be specified through environment variables (access: ROOT_ACCESS_KEY_ID or ROOT_ACCESS_KEY) (secret: ROOT_SECRET_ACCESS_KEY or ROOT_SECRET_KEY) or with the command line options. The environment variables can help to hide the credentials from process listings. The region is an optional argument, and will default to `us-east-1` if not specified.
 ***
 ```
+   --webui value                           enable WebUI server on the specified listen address (e.g. ':7071', '127.0.0.1:7071', 'localhost:7071'; disabled when omitted) [$VGW_WEBUI_PORT]
+   --webui-cert value                      TLS cert file for WebUI (defaults to --cert value when WebUI is enabled) [$VGW_WEBUI_CERT]
+   --webui-key value                       TLS key file for WebUI (defaults to --key value when WebUI is enabled) [$VGW_WEBUI_KEY]
+   --webui-no-tls                          disable TLS for WebUI even if TLS is configured for the gateway (default: false) [$VGW_WEBUI_NO_TLS]
+```
+The `--webui` option specifies the listening port address for a new server that hosts the web-based GUI. The web GUI is only enabled when this option is selected. Similar to the `--port` option, this can use either the form `<ip>:<port>` to listen on a specific network interface, or `:<port>` to listen on all network interfaces. The WebUI provides a browser-based interface for managing and monitoring the gateway. More details on configuring and using the WebGUI can be found at [WebGUI](./WebGUI).
+
+The `--webui-cert` and `--webui-key` options specify separate TLS certificate files for the WebUI server. If not specified but WebUI is enabled, these will default to the values of `--cert` and `--key` respectively. The `--webui-no-tls` option allows you to disable TLS for the WebUI even when TLS is configured for the main S3 gateway.
+***
+```
    --cors-allow-origin value               default CORS Access-Control-Allow-Origin value (applied when no bucket CORS configuration exists, and for admin APIs) [$VGW_CORS_ALLOW_ORIGIN]
 ```
 The `cors-allow-origin` option sets a default CORS (Cross-Origin Resource Sharing) Access-Control-Allow-Origin header value. This is applied when no bucket-specific CORS configuration exists, and is also used for admin API responses. This is useful for allowing web applications from specific domains to access the gateway.
