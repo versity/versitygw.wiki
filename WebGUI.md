@@ -20,10 +20,10 @@ This guide covers the configuration, authentication, and usage of the VersityGW 
 
 # Enabling VersityGW WebGUI
 ```
-   --webui value                                     enable WebUI server on the specified listen address (e.g. ':7071', '127.0.0.1:7071', 'localhost:7071'; disabled when omitted) [$VGW_WEBUI_PORT]
-   --webui-cert value                                TLS cert file for WebUI (defaults to --cert value when WebUI is enabled) [$VGW_WEBUI_CERT]
-   --webui-key value                                 TLS key file for WebUI (defaults to --key value when WebUI is enabled) [$VGW_WEBUI_KEY]
-   --webui-no-tls                                    disable TLS for WebUI even if TLS is configured for the gateway (default: false) [$VGW_WEBUI_NO_TLS]
+   --webui value         enable WebUI server on the specified listen address (e.g. ':7071', '127.0.0.1:7071', 'localhost:7071'; disabled when omitted) [$VGW_WEBUI_PORT]
+   --webui-cert value    TLS cert file for WebUI (defaults to --cert value when WebUI is enabled) [$VGW_WEBUI_CERT]
+   --webui-key value     TLS key file for WebUI (defaults to --key value when WebUI is enabled) [$VGW_WEBUI_KEY]
+   --webui-no-tls        disable TLS for WebUI even if TLS is configured for the gateway (default: false) [$VGW_WEBUI_NO_TLS]
 ```
 The `--webui` option takes a `:<port>` or `<ip/name>:<port>` style option to specify listening interface/port for the webui. For example, if I want to enable the webui on port 7071, I could run the following:
 ```
