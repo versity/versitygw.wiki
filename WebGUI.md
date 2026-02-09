@@ -48,7 +48,7 @@ The login page allows you to authenticate using your access and secret key crede
 
 To logout after you're finished, click the "Sign Out" button in the bottom left corner of the interface.
 
-<img width="463" height="608" alt="login" src="https://github.com/user-attachments/assets/dd3c1d62-c0c7-4109-a1f4-d36f23962e33" />
+![login](https://github.com/user-attachments/assets/dd3c1d62-c0c7-4109-a1f4-d36f23962e33)
 
 After logging in, the interface you see will depend on your account role. Admin accounts have access to the Dashboard, Users, and Buckets management pages, plus full access to the Explorer view for all buckets. Standard user accounts are limited to the Explorer view and can only see buckets they own.
 
@@ -66,7 +66,7 @@ The Dashboard is the initial landing page after logging in with an admin account
 
 The left navigation menu provides access to all WebGUI functionality. Note that Dashboard, Users, and Buckets pages are only visible to admin role accounts. 
 
-<img width="1254" height="980" alt="admin-dashboard" src="https://github.com/user-attachments/assets/35ca3912-cb0a-4e90-a2e0-b13cca6a5d61" />
+![admin-dashboard](https://github.com/user-attachments/assets/35ca3912-cb0a-4e90-a2e0-b13cca6a5d61)
 
 # Admin Users
 
@@ -76,7 +76,7 @@ The Users page provides comprehensive account management capabilities. From this
 * Modify existing user properties and roles
 * Delete user accounts when needed
 
-<img width="1255" height="984" alt="admin-users" src="https://github.com/user-attachments/assets/482c7100-3f78-4ac7-b517-466a50d40e25" />
+![admin-users](https://github.com/user-attachments/assets/482c7100-3f78-4ac7-b517-466a50d40e25)
 
 ## Creating a New User
 
@@ -86,7 +86,7 @@ Click the `+ Create User` button to open the user creation dialog. You can confi
 * **Role**: Select from the dropdown (admin, user, or userplus)
 * **Advanced Options**: Optionally set uid/gid/projectid when these backend features are enabled
 
-<img width="500" height="527" alt="create-user" src="https://github.com/user-attachments/assets/8a75e76b-d011-4013-8542-6ffe967f1591" />
+![create-user](https://github.com/user-attachments/assets/8a75e76b-d011-4013-8542-6ffe967f1591)
 
 # Admin Buckets
 
@@ -95,7 +95,7 @@ The Buckets page provides administrative bucket management capabilities. From th
 * Change bucket ownership by reassigning to different accounts
 * Create new buckets and assign them to specific users
 
-<img width="1254" height="982" alt="admin-buckets" src="https://github.com/user-attachments/assets/14ab6614-f926-439a-baf5-b2c0eef2f18e" />
+![admin-buckets](https://github.com/user-attachments/assets/14ab6614-f926-439a-baf5-b2c0eef2f18e)
 
 # Admin Explorer
 
@@ -105,7 +105,7 @@ The Explorer page is the primary interface for browsing and managing bucket cont
 
 For detailed Explorer functionality, see the [Explorer](#explorer) section below.
 
-<img width="1252" height="690" alt="admin-explorer" src="https://github.com/user-attachments/assets/e99db171-2c72-4d0f-8c8d-480a56e1c8a1" />
+![admin-explorer](https://github.com/user-attachments/assets/e99db171-2c72-4d0f-8c8d-480a56e1c8a1)
 
 ---
 
@@ -128,7 +128,7 @@ The following action icons are available for each bucket:
 * **Multipart Uploads** - View and manage outstanding multipart uploads
 * **Delete Bucket** - Delete the bucket (only available when bucket is empty)
 
-<img width="1252" height="553" alt="user-explorer-buckets" src="https://github.com/user-attachments/assets/c7e0968b-26f1-46bf-8789-ee4c3733efab" />
+![user-explorer-buckets](https://github.com/user-attachments/assets/c7e0968b-26f1-46bf-8789-ee4c3733efab)
 
 ## Objects
 Clicking on a bucket name opens the object explorer, which provides a folder-based hierarchical view of the bucket contents. Within this view, you can:
@@ -149,10 +149,10 @@ The object explorer table displays the following information for each object:
   * **Download** - Download the object to your local system
   * **Delete** - Delete the object or specific version
 
-<img width="1251" height="705" alt="object-explorer-versions" src="https://github.com/user-attachments/assets/6c3ed4b5-ef73-474a-96c1-11685dde9031" />
+![object-explorer-versions](https://github.com/user-attachments/assets/6c3ed4b5-ef73-474a-96c1-11685dde9031)
 
 ### Object versions listing:
-<img width="868" height="563" alt="list-object-versions" src="https://github.com/user-attachments/assets/8f17c15b-f897-4115-ab2b-c32f3feb95a3" />
+![list-object-versions](https://github.com/user-attachments/assets/8f17c15b-f897-4115-ab2b-c32f3feb95a3)
 
 ### Detailed object information:
-<img width="744" height="776" alt="object-info" src="https://github.com/user-attachments/assets/92779571-b333-4731-86a4-e6560144d017" />
+![object-info](https://github.com/user-attachments/assets/92779571-b333-4731-86a4-e6560144d017)
