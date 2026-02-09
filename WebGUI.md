@@ -16,6 +16,8 @@
 
 ---
 
+The WebGUI is **NOT** enabled by default. The listening port must be configured in order to enable the WebGUI.
+
 This guide covers the configuration, authentication, and usage of the VersityGW WebGUI interface. Admin users will have access to additional management features, while standard users can manage their buckets and objects through the Explorer interface.
 
 # Enabling VersityGW WebGUI
