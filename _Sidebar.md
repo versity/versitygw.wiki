@@ -33,6 +33,7 @@
       * [Webhook](./Webhook-log-entries)
   * [WebGUI](./WebGUI)
   * [Testing](./Testing)
+  * [Third Party Packaging](./Third-Party-Packaging)
   * Developer:
     * [Contributing Changes](./Contributing-Changes)
     * [Adding A New Backend](./Adding-A-New-Backend)
