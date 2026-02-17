@@ -9,6 +9,7 @@ FreeBSD Ports [https://www.freshports.org/filesystems/versitygw/](https://www.fr
 pkgx [https://github.com/pkgxdev/pantry/blob/main/projects/versity.com/versitygw/package.yml](https://github.com/pkgxdev/pantry/blob/main/projects/versity.com/versitygw/package.yml)<br>
 OpenCHAMI [https://github.com/OpenCHAMI/versitygw-quadlet](https://github.com/OpenCHAMI/versitygw-quadlet)<br>
 TrueNAS [https://apps.truenas.com/catalog/versitygw/](https://apps.truenas.com/catalog/versitygw/)<br>
+MyNixOS [https://mynixos.com/nixpkgs/package/versitygw](https://mynixos.com/nixpkgs/package/versitygw)<br>
 Bitnami [https://techdocs.broadcom.com/us/en/vmware-tanzu/bitnami-secure-images/bitnami-secure-images/services/bsi-app-doc/apps-containers-versitygw-index.html](https://techdocs.broadcom.com/us/en/vmware-tanzu/bitnami-secure-images/bitnami-secure-images/services/bsi-app-doc/apps-containers-versitygw-index.html)
 
 > [!NOTE]
