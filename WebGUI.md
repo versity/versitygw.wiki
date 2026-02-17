@@ -60,6 +60,8 @@ The following sections describe features available to admin role accounts. If yo
 
 # Admin Dashboard
 
+The Admin Dashboard is only enabled when an IAM service is defined. If the gateway is running in single user mode with no IAM service, then the admin login will be treated as a normal user since there are no accounts to manage. For this case skip down to user explorer documentation.
+
 The Dashboard is the initial landing page after logging in with an admin account. It provides an overview of gateway status, including:
 * Gateway health and uptime
 * Total number of users
