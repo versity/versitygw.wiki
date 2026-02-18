@@ -1,8 +1,4 @@
-# Incompatibilities with AWS S3
-
 This section documents key incompatibilities between **versitygw** and **AWS S3**. Most of these differences relate to **legacy AWS S3 behaviors** that versitygw does not currently implement and may not implement unless there is a strong use case or community demand.
-
----
 
 ## 1. `BucketAlreadyOwnedByYou` behavior in `us-east-1`
 
@@ -12,8 +8,6 @@ This section documents key incompatibilities between **versitygw** and **AWS S3*
 
 **Reference:** [AWS docs](https://docs.aws.amazon.com/AmazonS3/latest/API/ErrorResponses.html)
 
----
-
 ## 2. Bucket ACLs
 
 Bucket ACLs are supported, but their behavior differs from AWS S3 in some cases. The details are documented here:
@@ -21,8 +15,6 @@ Bucket ACLs are supported, but their behavior differs from AWS S3 in some cases.
 - [Differences from AWS S3](https://github.com/versity/versitygw/wiki/Differences-from-AWS-S3)
 
 **Recommendation:** Prefer bucket policies for all bucket- and object-level access control requirements, and treat ACL support as compatibility-oriented rather than a primary access control model.
-
----
 
 ## 3. Object ACLs
 
