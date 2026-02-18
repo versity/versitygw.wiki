@@ -18,6 +18,7 @@
       * [IAM Vault](./IAM-Vault)
       * [Differences from AWS S3](./Differences-from-AWS-S3)
     * [Example Client Configs](./S3-Client-Configuration)
+    * [Incompatibilities with AWS S3](./Incompatibilities-With-AWS-S3)
     * [Metrics](./Metrics)
     * [Admin APIs](./Admin-APIs)
     * Backends:
