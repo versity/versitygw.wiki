@@ -92,12 +92,22 @@ Enabling `glacier` option will enable the Glacier compatibility APIs when ScoutF
 When multi-tenant accounts include UID and GID, these settings will enable setting the directory/file ownership to the corresponding UID/GID when uploading objects.
 ***
 ```
-   --bucketlinks       allow symlinked directories at bucket level to be treated as buckets (default: false)
+   --bucketlinks       allow symlinked directories at bucket level to be treated as buckets (default: false) [$VGW_BUCKET_LINKS]
 ```
 Use `--bucketlinks` option to enable symlinks to directories at the top level bucket directory level.
 ***
 ```
-   --dir-perms value       default directory permissions for new directories (default: 0755)
+   --projectid         set project id on newly created buckets, files, and directories to client account ProjectID (default: false) [$VGW_SET_PROJECT_ID]
+```
+When multi-tenant accounts include a ProjectID, enabling `--projectid` will set the ScoutFS project ID on newly created buckets, files, and directories to the corresponding project ID from the client account. This is used for project-level quota and reporting in ScoutFS.
+***
+```
+   --versioning-dir value  the directory path to enable bucket versioning [$VGW_VERSIONING_DIR]
+```
+Versioning support requires supplying a top level directory separate from the scoutfs gateway root directory with the `--versioning-dir` option. This will enable a shadow namespace to store non-current versions of objects. See [Versioning](./POSIX-versioning) for more details.
+***
+```
+   --dir-perms value       default directory permissions for new directories (default: 0755) [$VGW_DIR_PERMS]
 ```
 The default permissions mode when creating new directories is 0755. Use `--dir-perms` option to set a different mode for any new directory that the gateway creates. This applies to buckets created through the gateway as well as any parent directories automatically created with object uploads.
 ***
@@ -105,6 +115,11 @@ The default permissions mode when creating new directories is 0755. Use `--dir-p
    --disable-noarchive  disable setting noarchive for multipart part uploads (default: false) [$VGW_DISABLE_NOARCHIVE]
 ```
 The default behavior of the gateway is to automatically set the noarchive flag on the multipart upload parts while the multipart upload is in progress. This is to prevent the parts from being archived since they are temporary and will be deleted after the multipart upload is completed or aborted. The `--disable-noarchive` option can be set to true to disable this behavior.
+***
+```
+   --concurrency value     maximum concurrent actions allowed (default: 5000) [$VGW_POSIX_CONCURRENCY]
+```
+The `--concurrency` option limits the maximum number of concurrent filesystem operations the ScoutFS backend will perform simultaneously. The default of 5000 is suitable for most deployments. Lowering this value can reduce contention on heavily loaded systems, while raising it may improve throughput on high-core-count systems with fast storage.
 
 ***
 
