@@ -6,6 +6,7 @@
       * [Linux](./Linux-Install)
     * [Workflow](./Workflow)
     * [Global Options](./Global-Options)
+    * [Troubleshooting](./Troubleshooting)
     * [TLS](./TLS)
     * [Virtual-Host-Addressing](./VHost)
     * HA/Load Balancing
