@@ -3,3 +3,4 @@
 * [ScoutAM Enhancements](./ScoutAM-Enhancements)
 * [ZFS Use Case](./ZFS-Use-Case)
 * [MultiPart Optimizations](./MultiPart-Optimizations)
+* [POSIX Transparent Namespace](./POSIX-Transparent-Namespace)
