@@ -26,6 +26,12 @@ This option will determine the S3 client endpoint to use.  For example `--port 1
 The `access` and `secret` options will specify the root account credentials. The root account is granted full authorization to all API requests after authentication. This is generally useful for creating user level buckets and assigning ACL grants. The `access` and `secret` options can be specified through environment variables (access: ROOT_ACCESS_KEY_ID or ROOT_ACCESS_KEY) (secret: ROOT_SECRET_ACCESS_KEY or ROOT_SECRET_KEY) or with the command line options. The environment variables can help to hide the credentials from process listings. The region is an optional argument, and will default to `us-east-1` if not specified.
 ***
 ```
+   --max-connections value, --mc value     maximum number of concurrent connections s3 api server may serve (default: 250000) [$VGW_MAX_CONNECTIONS]
+   --max-requests value, --mr value        maximum number of in-flight requests s3 api server may serve (default: 100000) [$VGW_MAX_REQUESTS]
+```
+The `--max-connections` option limits the total number of concurrent TCP connections the S3 API server will accept. The `--max-requests` option limits the number of requests actively being processed at any given time. These limits help protect the gateway from being overwhelmed under heavy load. Requests that exceed the max-requests limit will receive a 503 response. The defaults of 250,000 concurrent connections and 100,000 in-flight requests are suitable for most deployments.
+***
+```
    --webui value                           enable WebUI server on the specified listen address (e.g. ':7071', '127.0.0.1:7071', 'localhost:7071'; disabled when omitted) [$VGW_WEBUI_PORT]
    --webui-cert value                      TLS cert file for WebUI (defaults to --cert value when WebUI is enabled) [$VGW_WEBUI_CERT]
    --webui-key value                       TLS key file for WebUI (defaults to --key value when WebUI is enabled) [$VGW_WEBUI_KEY]
@@ -34,6 +40,12 @@ The `access` and `secret` options will specify the root account credentials. The
 The `--webui` option specifies the listening port address for a new server that hosts the web-based GUI. The web GUI is only enabled when this option is selected. Similar to the `--port` option, this can use either the form `<ip>:<port>` to listen on a specific network interface, or `:<port>` to listen on all network interfaces. The WebUI provides a browser-based interface for managing and monitoring the gateway. More details on configuring and using the WebGUI can be found at [WebGUI](./WebGUI).
 
 The `--webui-cert` and `--webui-key` options specify separate TLS certificate files for the WebUI server. If not specified but WebUI is enabled, these will default to the values of `--cert` and `--key` respectively. The `--webui-no-tls` option allows you to disable TLS for the WebUI even when TLS is configured for the main S3 gateway.
+***
+```
+   --webui-gateways value [ --webui-gateways value ]             override auto-detected S3 gateway URLs for WebUI (e.g. 'http://localhost:7070', 'https://s3.example.com'; can be specified multiple times) [$VGW_WEBUI_GATEWAYS]
+   --webui-admin-gateways value [ --webui-admin-gateways value ] override auto-detected admin gateway URLs for WebUI (e.g. 'http://localhost:7080', 'https://admin.example.com'; can be specified multiple times) [$VGW_WEBUI_ADMIN_GATEWAYS]
+```
+By default, the WebUI auto-detects the S3 and admin gateway URLs from the gateway's listen address configuration. The `--webui-gateways` option overrides the auto-detected S3 gateway URLs presented to the WebUI, useful when the gateway is behind a reverse proxy or load balancer and the publicly accessible URL differs from the local listen address. Similarly, `--webui-admin-gateways` overrides the auto-detected admin gateway URLs. Both options can be specified multiple times to provide multiple gateway endpoints.
 ***
 ```
    --cors-allow-origin value               default CORS Access-Control-Allow-Origin value (applied when no bucket CORS configuration exists, and for admin APIs) [$VGW_CORS_ALLOW_ORIGIN]
@@ -55,6 +67,12 @@ The admin server endpoint can optionally be set to listen on a different interfa
 The default when these are not specified is to have the admin server listen on the same endpoint as the S3 service. 
 ***
 ```
+   --admin-max-connections value, --amc value  maximum number of concurrent connections s3 admin server may handle (default: 250000) [$VGW_ADMIN_MAX_CONNECTIONS]
+   --admin-max-requests value, --amr value     maximum number of in-flight requests s3 admin server may handle (default: 100000) [$VGW_ADMIN_MAX_REQUESTS]
+```
+These options apply the same connection and in-flight request limits as `--max-connections` and `--max-requests`, but specifically for the admin API server. They allow independent tuning of the admin server's concurrency limits separate from the S3 API server.
+***
+```
    --virtual-domain value, --vd value      enables the virtual host style bucket addressing with the specified arg as the base domain [$VGW_VIRTUAL_DOMAIN]
 ```
 The virtual domain option enables the virtual host style bucket addressing. The path style addressing is the default, and remains enabled even when virtual host style is enabled. The virtual domain option specifies the domain name that will be used for the virtual host style addressing. For virtual addressing, access to a bucket is in the request form:
@@ -65,6 +83,11 @@ for example: `https://mybucket.example.com/` where virtual domain option is set 
 ```
 https://<VGW_ENDPOINT>/<bucket>
 ```
+***
+```
+   --disable-acl, --noacl  disables gateway ACLs, by ignoring all ACL headers (default: false) [$VGW_DISABLE_ACL]
+```
+The `--disable-acl` option disables all bucket ACL (Access Control List) processing in the gateway. When set, all ACL-related request headers are ignored and no ACL enforcement is performed. This option is useful for backends that do not support storing ACL metadata.
 ***
 ```
    --quiet, -q                             silence stdout request logging output (default: false) [$VGW_QUIET]
