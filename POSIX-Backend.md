@@ -89,31 +89,41 @@ The gateway root directory must be specified with the posix subcommand. The gate
 
 ***
 ```
-   --chuid     chown newly created files and directories to client account UID (default: false)
-   --chgid     chgrp newly created files and directories to client account GID (default: false)
+   --chuid     chown newly created files and directories to client account UID (default: false) [$VGW_CHOWN_UID]
+   --chgid     chgrp newly created files and directories to client account GID (default: false) [$VGW_CHOWN_GID]
 ```
 When multi-tenant accounts include UID and GID, these settings will enable setting the directory/file ownership to the corresponding UID/GID when uploading objects.
 ***
 ```
-   --bucketlinks       allow symlinked directories at bucket level to be treated as buckets (default: false)
+   --bucketlinks       allow symlinked directories at bucket level to be treated as buckets (default: false) [$VGW_BUCKET_LINKS]
 ```
 Use `--bucketlinks` option to enable symlinks to directories at the top level bucket directory level.
 ***
 ```
-   --versioning-dir value     the directory path to enable bucket versioning
+   --versioning-dir value     the directory path to enable bucket versioning [$VGW_VERSIONING_DIR]
 ```
 Versioning support is currently experimental. To enable versioning, supply a top level directory separate from the posix gateway root directory with the `--versioning-dir` option. This will enable a shadow namespace to store non-current versions of objects. See [Versioning](./POSIX-versioning) for more details.
 ***
 ```
-   --dir-perms value       default directory permissions for new directories (default: 0755)
+   --dir-perms value       default directory permissions for new directories (default: 0755) [$VGW_DIR_PERMS]
 ```
 The default permissions mode when creating new directories is 0755. Use `--dir-perms` option to set a different mode for any new directory that the gateway creates. This applies to buckets created through the gateway as well as any parent directories automatically created with object uploads.
+***
+```
+   --concurrency value     maximum concurrent actions allowed (default: 5000) [$VGW_POSIX_CONCURRENCY]
+```
+The `--concurrency` option limits the maximum number of concurrent filesystem operations the POSIX backend will perform simultaneously. The default of 5000 is suitable for most deployments. Lowering this value can reduce contention on heavily loaded systems or filesystems with limited parallelism. Raising it may improve throughput on high-core-count systems with fast storage.
 ***
 ```
    --sidecar value         use provided sidecar directory to store metadata [$VGW_META_SIDECAR]
    --nometa                disable metadata storage (default: false) [$VGW_META_NONE]
 ```
 By default for POSIX backend, metadata is stored using extended attributes (xattrs). However, on filesystems that do not support xattrs, these are alternative options. See [Metadata](./POSIX-Metadata) for more details.
+***
+```
+   --disableotmp           disable O_TMPFILE support for new objects (default: false) [$VGW_DISABLE_OTMP]
+```
+The `--disableotmp` option disables use of the Linux `O_TMPFILE` flag when creating temporary files for in-progress uploads. By default, the gateway uses `O_TMPFILE` when the underlying filesystem supports it for safer atomic object writes (see [Atomic actions](#atomic-actions) below). Use this option if you encounter compatibility issues with your filesystem or kernel version that does not properly support `O_TMPFILE`. When disabled, the gateway falls back to creating named temporary files in the `.sgwtmp` directory.
 ***
 
 # Object name mapping
