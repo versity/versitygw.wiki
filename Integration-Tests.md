@@ -30,7 +30,7 @@ The tests can be run directly if all of the dependencies are available, or can c
 | create-bucket | ✅ | ✅ | ✅ | ✅ | ✅ |
 | create-multipart-upload | ❎ | ✅ | ❎ | ❎ | ✅ | **versitygw** has no multipart upload size minimum |
 | delete-bucket | ✅ | ✅ | ✅ | ✅ | ✅ |
-| delete-bucket-cors |  ⚪ |  ⚪ |  ⚪ | ⚪ |
+| delete-bucket-cors |  ⚪ |  ⚪ |  ⚪ | ⚪ | ✅ |
 | delete-bucket-ownership-controls | ⚪ | ⚪ | ⚪ | ⚪ | ✅ | |
 | delete-bucket-policy | ❎ | ✅ | ✅ | ✅ | ✅ |
 | delete-bucket-tagging | ❎ |  ✅ |  ❎ |  ✅ | ✅ |
@@ -38,7 +38,7 @@ The tests can be run directly if all of the dependencies are available, or can c
 | delete-object-tagging | ❎ | ✅  |  ❎ |  ✅ | ✅ |
 | delete-objects | ✅ | ✅ | ✅ | ✅ | ✅ | Refers to recursive deletion for **aws-cli s3**, **s3cmd**, and **mc** |
 | get-bucket-acl | ❎ | ✅ | ❗ | ❎ | ✅ | Data successfully retrieved in **s3cmd**, but needs to be parsed and verified **NOTE:** awaiting changes for the underlying command before testing |
-| get-bucket-cors |  ⚪ |  ⚪ |  ⚪ | ⚪ |
+| get-bucket-cors |  ⚪ |  ⚪ |  ⚪ | ⚪ | ✅ |
 | get-bucket-location | ❎ |  ✅ |  ✅ |  ✅ | ✅ |
 | get-bucket-ownership-controls | ❎ |  ✅ |  ❎ |  ❎ | ✅ |
 | get-bucket-policy | ❎ | ✅ | ✅ | ✅ | ✅ |
@@ -61,7 +61,7 @@ The tests can be run directly if all of the dependencies are available, or can c
 | list-objects-v2 | ❎ | ✅ | ❎ | ❎ | ✅ | Needs to be double-checked in REST, may be missing |
 | list-parts | ❎ | ✅ | ❎ | ❎ | ✅ |
 | put-bucket-acl | ❎ |  ✅ |  ❓ |  ❎ | ✅ | https://github.com/versity/versitygw/issues/561 **NOTE:** this command refers to changing the local bucket ACLs for versitygw users, not the remote ACLs on S3 **ANOTHER NOTE:** awaiting changes for the underlying command before testing |
-| put-bucket-cors |  ⚪ |  ⚪ |  ⚪ | ⚪ |
+| put-bucket-cors |  ⚪ |  ⚪ |  ⚪ | ⚪ | ✅ |
 | put-bucket-ownership-controls | ❎ |  ✅ |  ❎ |  ❎ | ✅ |
 | put-bucket-policy | ❎ | ✅ | ✅ | ✅ | ✅ |
 | put-bucket-tagging | ❎ | ✅ | ❎ | ✅ | ✅ |
