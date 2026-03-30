@@ -10,7 +10,8 @@ pkgx [https://github.com/pkgxdev/pantry/blob/main/projects/versity.com/versitygw
 OpenCHAMI [https://github.com/OpenCHAMI/versitygw-quadlet](https://github.com/OpenCHAMI/versitygw-quadlet)<br>
 TrueNAS [https://apps.truenas.com/catalog/versitygw/](https://apps.truenas.com/catalog/versitygw/)<br>
 MyNixOS [https://mynixos.com/nixpkgs/package/versitygw](https://mynixos.com/nixpkgs/package/versitygw)<br>
-Bitnami [https://techdocs.broadcom.com/us/en/vmware-tanzu/bitnami-secure-images/bitnami-secure-images/services/bsi-app-doc/apps-containers-versitygw-index.html](https://techdocs.broadcom.com/us/en/vmware-tanzu/bitnami-secure-images/bitnami-secure-images/services/bsi-app-doc/apps-containers-versitygw-index.html)
+Bitnami [https://techdocs.broadcom.com/us/en/vmware-tanzu/bitnami-secure-images/bitnami-secure-images/services/bsi-app-doc/apps-containers-versitygw-index.html](https://techdocs.broadcom.com/us/en/vmware-tanzu/bitnami-secure-images/bitnami-secure-images/services/bsi-app-doc/apps-containers-versitygw-index.html)<br>
+openSUSE [https://software.opensuse.org/package/versitygw](https://software.opensuse.org/package/versitygw)
 
 > [!NOTE]
 > If you are providing packages for VersityGW and would like to be added or removed from this list, please open a GitHub [Issue](https://github.com/versity/versitygw/issues/new?template=BLANK_ISSUE) requesting the change
