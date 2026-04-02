@@ -1,6 +1,4 @@
-> [!WARNING]
-> The WebGUI is currently in BETA status
->
+> [!NOTE]
 > Open a bug report or feature request in [versitygw Issues](https://github.com/versity/versitygw/issues/new/choose) for any bugs or new feature requests
 
 # Table of Contents
