@@ -1,5 +1,3 @@
-# Bucket Policies in VersityGW
-
 VersityGW supports bucket policies that follow the same JSON structure as AWS S3 bucket policies. The key difference is how **principals** are specified: instead of AWS IAM ARNs, you use the **user account names** configured in VersityGW's IAM backend.
 
 ## Overview
