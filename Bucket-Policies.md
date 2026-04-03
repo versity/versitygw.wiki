@@ -1,0 +1,1 @@
+# Bucket Policies in VersityGW
