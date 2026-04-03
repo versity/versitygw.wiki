@@ -12,11 +12,11 @@ BuildTime: 2023-05-29_05:16:34AM
 ```
 ***
 ```
-   --port value, -p value  gateway listen address <ip>:<port> or :<port> (default: ":7070") [$VGW_PORT]
+   --port value, -p value  gateway listen address: <ip>:<port>, :<port>, /path/to/socket for file-backed UNIX sockets, or @name for Linux abstract namespace sockets (default: ":7070") (can be specified multiple times) [$VGW_PORT]
 ```
-The port option will specify the listening port for the S3 server.  This option can use either the form `<ip>:<port>` which will listen only on the network interface that matches the IP on the specified port, or `:<port>` which will listen on all network interfaces on the specified port.  The `<ip>` spec can either be IP dotted notation or a resolvable hostname.  The `<port>` spec can either be a numeric port or the service name typically in `/etc/services`.
+The port option specifies the listening address for the S3 server. It accepts TCP addresses in the form `<ip>:<port>` (listen on a specific network interface) or `:<port>` (listen on all interfaces). The `<ip>` can be IP dotted notation or a resolvable hostname; the `<port>` can be a numeric port or a service name from `/etc/services`. UNIX socket paths are also supported (e.g. `/run/vgw/s3.sock` for a file-backed socket, or `@vgw-s3` for a Linux abstract namespace socket). The option can be specified multiple times to listen on multiple addresses simultaneously.
 
-This option will determine the S3 client endpoint to use.  For example `--port 192.168.0.1:6000` would require the S3 client to configure a server endpoint that would connect to this server endpoint such as `http://192.168.0.1:6000`.
+This option determines the S3 client endpoint to use. For example `--port 192.168.0.1:6000` would require the S3 client to configure a server endpoint such as `http://192.168.0.1:6000`.
 ***
 ```
    --access value          root user access key [$ROOT_ACCESS_KEY_ID, $ROOT_ACCESS_KEY]
@@ -32,12 +32,12 @@ The `access` and `secret` options will specify the root account credentials. The
 The `--max-connections` option limits the total number of concurrent TCP connections the S3 API server will accept. The `--max-requests` option limits the number of requests actively being processed at any given time. These limits help protect the gateway from being overwhelmed under heavy load. Requests that exceed the max-requests limit will receive a 503 response. The defaults of 250,000 concurrent connections and 100,000 in-flight requests are suitable for most deployments.
 ***
 ```
-   --webui value                           enable WebUI server on the specified listen address (e.g. ':7071', '127.0.0.1:7071', 'localhost:7071'; disabled when omitted) [$VGW_WEBUI_PORT]
+   --webui value                           enable WebUI server on the specified listen address (e.g. ':7071', '127.0.0.1:7071', 'localhost:7071', '/run/vgw/webui.sock'; supports the same address forms as --port; can be specified multiple times; disabled when omitted) [$VGW_WEBUI_PORT]
    --webui-cert value                      TLS cert file for WebUI (defaults to --cert value when WebUI is enabled) [$VGW_WEBUI_CERT]
    --webui-key value                       TLS key file for WebUI (defaults to --key value when WebUI is enabled) [$VGW_WEBUI_KEY]
    --webui-no-tls                          disable TLS for WebUI even if TLS is configured for the gateway (default: false) [$VGW_WEBUI_NO_TLS]
 ```
-The `--webui` option specifies the listening port address for a new server that hosts the web-based GUI. The web GUI is only enabled when this option is selected. Similar to the `--port` option, this can use either the form `<ip>:<port>` to listen on a specific network interface, or `:<port>` to listen on all network interfaces. The WebUI provides a browser-based interface for managing and monitoring the gateway. More details on configuring and using the WebGUI can be found at [WebGUI](./WebGUI).
+The `--webui` option specifies the listening address for a server that hosts the web-based GUI. The WebUI is only enabled when this option is specified. It supports the same address forms as `--port` (TCP addresses, UNIX socket paths, and Linux abstract namespace sockets) and can be specified multiple times to listen on multiple addresses. The WebUI provides a browser-based interface for managing and monitoring the gateway. More details on configuring and using the WebGUI can be found at [WebGUI](./WebGUI).
 
 The `--webui-cert` and `--webui-key` options specify separate TLS certificate files for the WebUI server. If not specified but WebUI is enabled, these will default to the values of `--cert` and `--key` respectively. The `--webui-no-tls` option allows you to disable TLS for the WebUI even when TLS is configured for the main S3 gateway.
 ***
@@ -46,6 +46,12 @@ The `--webui-cert` and `--webui-key` options specify separate TLS certificate fi
    --webui-admin-gateways value [ --webui-admin-gateways value ] override auto-detected admin gateway URLs for WebUI (e.g. 'http://localhost:7080', 'https://admin.example.com'; can be specified multiple times) [$VGW_WEBUI_ADMIN_GATEWAYS]
 ```
 By default, the WebUI auto-detects the S3 and admin gateway URLs from the gateway's listen address configuration. The `--webui-gateways` option overrides the auto-detected S3 gateway URLs presented to the WebUI, useful when the gateway is behind a reverse proxy or load balancer and the publicly accessible URL differs from the local listen address. Similarly, `--webui-admin-gateways` overrides the auto-detected admin gateway URLs. Both options can be specified multiple times to provide multiple gateway endpoints.
+***
+```
+   --webui-path-prefix value               mount the WebUI under a path prefix (e.g. '/ui'); must be a single segment path starting with '/' [$VGW_WEBUI_PATH_PREFIX]
+   --webui-s3-prefix value                 mount the WebUI on the S3 port at the given path prefix (e.g. '/ui'); must start with '/', must not be '/', and must not end with '/' [$VGW_WEBUI_S3_PREFIX]
+```
+The `--webui-path-prefix` option mounts the WebUI under a specified path prefix on the WebUI port, useful when the WebUI is served behind a reverse proxy that expects a path prefix. The `--webui-s3-prefix` option additionally serves the WebUI directly on the S3 port at the given path prefix, which allows accessing the WebUI without a separate WebUI port.
 ***
 ```
    --cors-allow-origin value               default CORS Access-Control-Allow-Origin value (applied when no bucket CORS configuration exists, and for admin APIs) [$VGW_CORS_ALLOW_ORIGIN]
@@ -59,11 +65,11 @@ The `cors-allow-origin` option sets a default CORS (Cross-Origin Resource Sharin
 The `cert` and `key` values are optional. When not specified, the server will not use TLS. To enable TLS connections, both `cert` and `key` must be provided. The value for these options are the filenames for the respective options. The files must contain PEM encoded data. The certificate file may contain intermediate certificates following the leaf certificate to form a certificate chain.
 ***
 ```
-   --admin-port value, --ap value          gateway admin server listen address <ip>:<port> or :<port> [$VGW_ADMIN_PORT]
+   --admin-port value, --ap value          gateway admin server listen address: <ip>:<port>, :<port>, /path/to/socket for file-backed UNIX sockets, or @name for Linux abstract namespace sockets (can be specified multiple times) [$VGW_ADMIN_PORT]
    --admin-cert value                      TLS cert file for admin server [$VGW_ADMIN_CERT]
    --admin-cert-key value                  TLS key file for admin server [$VGW_ADMIN_CERT_KEY]
 ```
-The admin server endpoint can optionally be set to listen on a different interface or port than the S3 service. This allows for better control of firewall restrictions to the admin endpoint. The certs for this can be different certs than specified for the S3 service.
+The admin server endpoint can optionally be set to listen on a different interface, port, or UNIX socket than the S3 service. This allows for better control of firewall restrictions to the admin endpoint. The option supports the same address forms as `--port` and can be specified multiple times to listen on multiple addresses. The certs for this can be different certs than specified for the S3 service.
 The default when these are not specified is to have the admin server listen on the same endpoint as the S3 service. 
 ***
 ```
@@ -190,7 +196,6 @@ The Vault IAM options enable the HashiCorp Vault IAM service with accounts store
    --s3-iam-bucket value                   s3 IAM bucket [$VGW_S3_IAM_BUCKET]
    --s3-iam-endpoint value                 s3 IAM endpoint [$VGW_S3_IAM_ENDPOINT]
    --s3-iam-noverify                       s3 IAM disable ssl verification (default: false) [$VGW_S3_IAM_NO_VERIFY]
-   --s3-iam-debug                          s3 IAM debug output (default: false) [$VGW_S3_IAM_DEBUG]
 ```
 The S3 IAM service is similar to the internal IAM service, but instead stores the account information JSON encoded in an S3 object. This should use a bucket that is not accessible to general users when using s3 backend to prevent access to account credentials. This IAM service is added for convenience, but is not considered as secure or scalable as a dedicated IAM service. See [Multi-Tenant](./Multi-Tenant#iam-s3) for more details.
 ***
@@ -199,8 +204,7 @@ The S3 IAM service is similar to the internal IAM service, but instead stores th
    --ipa-vault-name value                          A name of the user vault containing their secret [$VGW_IPA_VAULT_NAME]
    --ipa-user value                                Username used to connect to FreeIPA. Needs permissions to read user vault contents [$VGW_IPA_USER]
    --ipa-password value                            Password of the user used to connect to FreeIPA. [$VGW_IPA_PASSWORD]
-   --ipa-insecure                                  Verify TLS certificate of FreeIPA server. Default is 'true'. (default: false) [$VGW_IPA_INSECURE]
-   --ipa-debug                                     FreeIPA IAM debug output (default: false) [$VGW_IPA_DEBUG]
+   --ipa-insecure                                  Disable TLS certificate verification for the FreeIPA server (insecure, for self-signed certificates) (default: false) [$VGW_IPA_INSECURE]
 ```
 The ipa options will enable the [FreeIPA](https://www.freeipa.org) IAM service. This service does not allow user management through `versitygw admin` commands, and instead requires accounts be directly managed in the FreeIPA server. See [Multi-Tenant](./Multi-Tenant#iam-freeipa) for more details.
 ***
@@ -221,6 +225,12 @@ The read only option disables all write actions through the gateway. This will o
    --disable-strict-bucket-names                   allow relaxed bucket naming (disables strict validation checks) (default: false) [$VGW_DISABLE_STRICT_BUCKET_NAMES]
 ```
 The disable-strict-bucket-names option allows for more relaxed bucket naming conventions. By default, the gateway enforces strict bucket naming rules following AWS S3 standards (e.g., lowercase letters, numbers, hyphens, 3-63 characters). When this option is enabled, these strict validation checks are disabled to allow for more flexible bucket names that may not conform to AWS standards but are needed for compatibility with certain backends or legacy systems.
+***
+```
+   --mp-max-parts value                            maximum number of parts allowed in a multipart upload (default: 10000) [$VGW_MP_MAX_PARTS]
+   --copy-object-threshold value                   maximum allowed source object size in bytes for CopyObject; objects larger than this are rejected (default: 5368709120) [$VGW_COPY_OBJECT_THRESHOLD]
+```
+The `--mp-max-parts` option sets the maximum number of parts allowed in a multipart upload. The default of 10,000 matches the AWS S3 limit. The `--copy-object-threshold` option sets the maximum source object size in bytes for the CopyObject API; requests to copy objects larger than this threshold will be rejected. The default is 5 GiB (5,368,709,120 bytes), matching the AWS S3 limit for single-operation CopyObject.
 ***
 ```
    --metrics-service-name value, --msn value       service name tag for metrics, hostname if blank [$VGW_METRICS_SERVICE_NAME]
