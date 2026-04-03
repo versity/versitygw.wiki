@@ -125,6 +125,11 @@ By default for POSIX backend, metadata is stored using extended attributes (xatt
 ```
 The `--disableotmp` option disables use of the Linux `O_TMPFILE` flag when creating temporary files for in-progress uploads. By default, the gateway uses `O_TMPFILE` when the underlying filesystem supports it for safer atomic object writes (see [Atomic actions](#atomic-actions) below). Use this option if you encounter compatibility issues with your filesystem or kernel version that does not properly support `O_TMPFILE`. When disabled, the gateway falls back to creating named temporary files in the `.sgwtmp` directory.
 ***
+```
+   --disable-copy-file-range   explicitly copy multipart upload parts instead of using copy_file_range (default: false) [$VGW_DISABLE_COPY_FILE_RANGE]
+```
+The `--disable-copy-file-range` option disables use of the `copy_file_range` system call when assembling multipart uploads. By default, the gateway uses `copy_file_range` to efficiently copy part data into the final object, which can leverage filesystem-level copy-on-write optimizations. However, some NFS servers may hang when `copy_file_range` is used. Use this option if you experience hangs or errors during multipart upload completion on NFS or other network filesystems. When disabled, the gateway falls back to a standard userspace data copy. See [MultiPart Optimizations](./MultiPart-Optimizations) for details.
+***
 
 # Object name mapping
 The buckets are mapped to top level directories under the gateway root directory. These directories do not have to be created by the gateway. Existing directories within the gateway root will be seen as buckets in the list-buckets API. Any files in the gateway root are ignored, since all objects must be within a bucket in S3.
