@@ -24,5 +24,5 @@ Bucket ACLs are supported, but their behavior differs from AWS S3 in some cases.
 
 **Impact / notes:**
 
-- Clients that set or read object ACLs will receive a `NotImplemented` error.
+- Object ACL headers are ignored for incoming requests.
 - Use bucket policies / bucket ACLs(less recommended) instead of object ACLs.
