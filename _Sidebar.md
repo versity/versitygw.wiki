@@ -13,7 +13,7 @@
       * [Load Balancing](./Load-Balancing)
       * [HealthCheck](./HealthCheck)
     * [Event Notifications](./Events-Notifications)
-    * [Docker](./Docker)
+    * [Docker / Helm](./Docker)
     * [PreSignedURL](./PreSignedURL)
     * [Multi Tenant/IAM](./Multi-Tenant)
       * [Bucket Policies](./Bucket-Policies)
