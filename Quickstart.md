@@ -16,18 +16,19 @@ make
 
 # Run Gateway
 ### Create backend directory if it doesn't already exist
+Enabling versioning is optional, but included in the examples. The examples also show how to enable the optional web ui on port 8080.
 ```
-mkdir /tmp/gw
+mkdir /tmp/vgw /tmp/vers
 ```
 ### Start Gateway
 Set the root account credentials with the ROOT_ACCESS_KEY and ROOT_SECRET_KEY environment variables. These can alternatively be set with `--access` and `--secret` cli options.
 <br>
 Examples:
 ```
-ROOT_ACCESS_KEY=myaccess ROOT_SECRET_KEY=mysecret ./versitygw posix /tmp/gw
+ROOT_ACCESS_KEY=myaccess ROOT_SECRET_KEY=mysecret ./versitygw --iam-dir /tmp/vgw --webui :8080 posix --versioning-dir /tmp/vers /tmp/vgw
 ```
 ```
-versitygw --access myaccess --secret mysecret posix /tmp/gw
+versitygw --access myaccess --secret mysecret --iam-dir /tmp/vgw --webui :8080 posix posix --versioning-dir /tmp/vers /tmp/gw
 ```
 
 # Test client interactions
@@ -45,3 +46,6 @@ Upload a file "localfile" to the S3 gateway calling it "/test/file" within the b
 ```
 aws --endpoint-url http://127.0.0.1:7070 s3 cp localfile s3://mybucket/test/file
 ```
+
+# Test WebUI
+Open a browser on [http://127.0.0.1:8080](http://127.0.0.1:8080) and login with acesskey/secretkey credentials (myaccess/mysecret).
