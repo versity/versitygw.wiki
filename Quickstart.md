@@ -2,7 +2,7 @@
 ### Download release binary
 Download a release binary from [Releases](https://github.com/versity/versitygw/releases)
 
-### Build from source
+### _or_ Build from source
 This assumes you have a [Go](https://go.dev) compiler installed
 * Clone repo
 ```
