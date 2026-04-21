@@ -111,9 +111,14 @@ The access-log value is optional. When defined, the server will write s3 server 
 The admin-access-log is similar to the access-log option, but is logging access to the versitygw admin API generally used for user management and bucket ownership.
 ***
 ```
-   --log-webhook-url value                 webhook url to send the audit logs [$WEBHOOK]
+   --log-webhook-url value                 webhook url to send the audit logs [$WEBHOOK, $VGW_LOG_WEBHOOK_URL]
 ```
-The log-webhook-url is optional.  When defined, the server will send s3 server access log entries to the provided webhook URL formatted as json. This option can also be set through WEBHOOK env var . This option can only be set if access-log is not set. See [Webhook](./Webhook-log-entries) for more details and log format.
+The log-webhook-url is optional. When defined, the server will send s3 server access log entries to the provided webhook URL formatted as json. This option can also be set through the `WEBHOOK` or `VGW_LOG_WEBHOOK_URL` environment variables. This option can only be set if access-log is not set. See [Webhook](./Webhook-log-entries) for more details and log format.
+***
+```
+   --socket-perm value                     file permissions for file-backed UNIX domain sockets (octal, e.g. '0660'); ignored for TCP/IP and abstract namespace sockets [$VGW_SOCKET_PERM]
+```
+The `--socket-perm` option sets the file mode used when the gateway creates file-backed UNIX domain sockets for `--port`, `--admin-port`, or `--webui`. The value must be an octal permission string such as `0660`. This option has no effect for TCP listeners or Linux abstract namespace sockets.
 ***
 ```
    --health value                          health check endpoint path. Health endpoint will be configured on GET http method: GET <health>
