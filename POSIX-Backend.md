@@ -33,8 +33,8 @@ The POSIX backend stores S3 objects within a filesystem.
 ✅ Delete Bucket Cors<br>
 ✅ Change Bucket Owner<br>
 ✅ List Buckets And Owners<br>
-🧪 Put Bucket Versioning<br>
-🧪 Get Bucket Versioning
+✅ Put Bucket Versioning<br>
+✅ Get Bucket Versioning
 
 </td>
 <td valign="top">
@@ -55,7 +55,7 @@ The POSIX backend stores S3 objects within a filesystem.
 ✅ Get Object Legal Hold<br>
 ✅ Put Object Retention<br>
 ✅ Get Object Retention<br>
-🧪 List Object Versions<br>
+✅ List Object Versions<br>
 ❌ Restore Object<br>
 ❌ Set Object ACL<br>
 ❌ Get Object ACL<br>
