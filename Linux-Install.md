@@ -51,3 +51,37 @@ VGW_BACKEND_ARG=<gateway_root_path>
 ROOT_ACCESS_KEY_ID=<access_key>
 ROOT_SECRET_ACCESS_KEY=<secret_key>
 ```
+
+# Shell Auto-Completion
+
+The RPM and DEB packages install shell completion scripts automatically. For manual installations, completion scripts for bash, zsh, and fish are included in the release tarball under the `extra/` directory.
+
+## Bash
+
+Source the completion script from your shell profile or drop it in the system completions directory:
+```bash
+# User only
+source /path/to/extra/versitygw.sh
+
+# System-wide (RPM/DEB installs place it here automatically)
+sudo cp extra/versitygw.sh /etc/bash_completion.d/versitygw
+```
+
+## Zsh
+
+Copy the zsh completion file to a directory in your `fpath`, then enable completion in `~/.zshrc`:
+```zsh
+sudo cp extra/versitygw.zsh /usr/share/zsh/site-functions/_versitygw
+```
+Add to `~/.zshrc` if not already present:
+```zsh
+fpath=(/usr/share/zsh/site-functions $fpath)
+autoload -Uz compinit && compinit
+```
+
+## Fish
+
+Copy the fish completion file to the fish completions directory:
+```fish
+cp extra/versitygw.fish ~/.config/fish/completions/versitygw.fish
+```
