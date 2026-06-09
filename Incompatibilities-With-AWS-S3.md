@@ -26,3 +26,18 @@ Bucket ACLs are supported, but their behavior differs from AWS S3 in some cases.
 
 - Object ACL headers are ignored for incoming requests.
 - Use bucket policies / bucket ACLs(less recommended) instead of object ACLs.
+
+## 4. AWS Signature Version 2 (SigV2) Authentication
+
+**AWS S3 behavior:** AWS S3 historically supported both **Signature Version 2 (SigV2)** and **Signature Version 4 (SigV4)** for request authentication. SigV2 is a legacy authentication scheme.
+
+**Versitygw behavior:** versitygw does **not** support **AWS Signature Version 2 (SigV2)**. Only **Signature Version 4 (SigV4)** is supported for authenticating requests.
+
+**Impact / notes:**
+
+- Clients configured to use SigV2 will receive the following error:
+  - HTTP `400 Bad Request` with error code `InvalidRequest` and message: *"The authorization mechanism you have provided is not supported. Please use AWS4-HMAC-SHA256."*
+- Ensure your S3 client or SDK is configured to use **SigV4** (this is the default in all modern AWS SDKs).
+- AWS itself deprecated SigV2 support for new regions and many services; all current AWS SDKs default to SigV4.
+
+**Reference:** [AWS SigV4 documentation](https://docs.aws.amazon.com/AmazonS3/latest/API/sig-v4-authenticating-requests.html)
