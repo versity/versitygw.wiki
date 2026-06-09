@@ -156,6 +156,8 @@ If the gateway is run as root, the only access permissions enforced are from the
 
 If the gateway is run as a user, then the gateway will only be able to access/write files based on that user's permissions.
 
+When the underlying filesystem has no space remaining, write operations (PutObject, UploadPart, CreateMultipartUpload, etc.) will fail with HTTP `507 Insufficient Storage` and the error code `NoSpaceLeftOnDevice`.
+
 FS/Kernel copy_file_range() support: Multi-part upload parts are written as individual files within the filesystem temporary directory  for upload-part API (see advanced topic), and then copied to the final object file for the complete-multipart-upload API. The copy will try to use the optimized filesystem copy_file_range() calls when possible, but will fallback to standard data copy when not available. The optimizations are filesystem dependent, and ideally would just be a metadata update utilizing internal copy on write behavior. Some filesystems may optimize this with still copying the data, but with a single system call. The fallback behavior is just a standard userspace data copy, meaning that multipart uploads will effectively be written twice to storage. Once with the original put part, and a second time with the complete upload copy into place. Choosing an optimized filesystem filesystem can possibly double performance for these cases. See [MultiPart Optimizations](./MultiPart-Optimizations) for details.
 
 Object PUTs will overwrite files but not directories. If a directory already exists with the same name as the object, the PUT will fail with ExistingObjectIsDirectory.
