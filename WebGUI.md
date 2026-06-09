@@ -122,6 +122,8 @@ The Explorer page at the top level displays a table of buckets accessible to you
 * **Created**: Bucket creation timestamp
 * **Actions**: Quick access icons for bucket management
 
+The bucket list also supports **favorites**: click the star icon next to any bucket name to mark it as a favorite for quick access. Favorited buckets are pinned to the top of the list and persist across sessions. Clicking on a favorited bucket directly from the favorites list navigates to its object explorer without returning to the full bucket list.
+
 The following action icons are available for each bucket:
 * **Info** - Display bucket information and tags; set or modify bucket tags
 * **Policy Manager** - View and edit the bucket policy
@@ -137,8 +139,11 @@ Clicking on a bucket name opens the object explorer, which provides a folder-bas
 * Create new folders to organize objects
 * Upload objects via drag-and-drop or file selector
 * Download objects to your local system
-* Navigate through folder structures
+* Generate presigned URLs for objects to share time-limited, credential-free access links
+* Navigate through folder structures using browser-style back/forward history buttons
 * Manage object versions when versioning is enabled
+
+The object explorer uses server-side pagination when listing large buckets, so only a page of results is fetched at a time rather than loading the entire bucket contents at once.
 
 The object explorer table displays the following information for each object:
 * **Name** - The object name (last component in the path). For example, object `dir1/dir2/file` is shown as "file" within the dir1/dir2/ folder
@@ -149,6 +154,7 @@ The object explorer table displays the following information for each object:
 * **Actions** - Quick access icons:
   * **Versions** - Versions (if multiple versions exist); click to list/download/delete specific versions
   * **Info** - View detailed object information; set or modify tags and metadata
+  * **Presigned URL** - Generate a time-limited presigned URL for the object
   * **Download** - Download the object to your local system
   * **Delete** - Delete the object or specific version
 
