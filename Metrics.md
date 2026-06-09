@@ -19,6 +19,7 @@ service                  hostname by default, can be overridden with --metrics-s
 action                   API name (ex: PutObject, GetObject, etc)
 method                   HTTP method (PUT, GET, POST, DELETE)
 api                      api protocol type (ex: s3)
+bucket                   bucket name (only present on requests that target a specific bucket)
 ```
 
 ## Metrics servers
