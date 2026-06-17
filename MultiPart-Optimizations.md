@@ -9,7 +9,7 @@ Summary of optimizations:
 | :----------: | :--------------------------: | ----- |
 | XFS | ✅ | |
 | Btrfs | ✅ | |
-| ZFS | | |
+| ZFS | ✅ | block cloning enabled by default in ZFS version 2.3.0 |
 | ext4 | | |
 | NFS 4.2 | ✅ | only if exported filesystem is optimized |
 | ScoutFS | ✅ | must use `scoutfs` backend |
