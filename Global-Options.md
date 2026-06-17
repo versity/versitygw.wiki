@@ -54,6 +54,19 @@ By default, the WebUI auto-detects the S3 and admin gateway URLs from the gatewa
 The `--webui-path-prefix` option mounts the WebUI under a specified path prefix on the WebUI port, useful when the WebUI is served behind a reverse proxy that expects a path prefix. The `--webui-s3-prefix` option additionally serves the WebUI directly on the S3 port at the given path prefix, which allows accessing the WebUI without a separate WebUI port.
 ***
 ```
+   --website value                         enable static website hosting endpoint on the specified listen address (e.g. ':8080'; same forms as --port; can be specified multiple times; requires --website-domain) [$VGW_WEBSITE_PORT]
+   --website-domain value                  base domain for website virtual-host routing (e.g. 'example.com'); host 'blog.example.com' serves bucket 'blog', host 'example.com' serves bucket 'example.com'; when omitted the full hostname is used as the bucket name (catch-all mode, buckets named as FQDNs) [$VGW_WEBSITE_DOMAIN]
+   --website-cert value                    TLS cert file for website endpoint (defaults to --cert value when website is enabled) [$VGW_WEBSITE_CERT]
+   --website-key value                     TLS key file for website endpoint (defaults to --key value when website is enabled) [$VGW_WEBSITE_KEY]
+   --website-no-tls                        disable TLS for website endpoint even if TLS is configured for the gateway (default: false) [$VGW_WEBSITE_NO_TLS]
+```
+The `--website` option enables a static website hosting endpoint on one or more listen addresses using the same address forms as `--port` (TCP addresses, UNIX socket paths, and Linux abstract namespace sockets). This endpoint serves bucket website content and is disabled unless `--website` is specified.
+
+The `--website-domain` option controls virtual-host bucket mapping for the website endpoint. With `--website-domain example.com`, requests for `blog.example.com` serve bucket `blog`, and requests for `example.com` serve bucket `example.com`. If `--website-domain` is omitted, the full request hostname is used as the bucket name (catch-all mode for FQDN-named buckets).
+
+The `--website-cert` and `--website-key` options configure TLS specifically for the website endpoint. When website hosting is enabled and these are not set, they default to `--cert` and `--key`. Use `--website-no-tls` to force plaintext HTTP on the website endpoint even if TLS is configured for the main gateway.
+***
+```
    --cors-allow-origin value               default CORS Access-Control-Allow-Origin value (applied when no bucket CORS configuration exists, and for admin APIs) [$VGW_CORS_ALLOW_ORIGIN]
 ```
 The `cors-allow-origin` option sets a default CORS (Cross-Origin Resource Sharing) Access-Control-Allow-Origin header value. This is applied when no bucket-specific CORS configuration exists, and is also used for admin API responses. This is useful for allowing web applications from specific domains to access the gateway.
@@ -118,7 +131,7 @@ The log-webhook-url is optional. When defined, the server will send s3 server ac
 ```
    --socket-perm value                     file permissions for file-backed UNIX domain sockets (octal, e.g. '0660'); ignored for TCP/IP and abstract namespace sockets [$VGW_SOCKET_PERM]
 ```
-The `--socket-perm` option sets the file mode used when the gateway creates file-backed UNIX domain sockets for `--port`, `--admin-port`, or `--webui`. The value must be an octal permission string such as `0660`. This option has no effect for TCP listeners or Linux abstract namespace sockets.
+The `--socket-perm` option sets the file mode used when the gateway creates file-backed UNIX domain sockets for `--port`, `--admin-port`, `--webui`, or `--website`. The value must be an octal permission string such as `0660`. This option has no effect for TCP listeners or Linux abstract namespace sockets.
 ***
 ```
    --health value                          health check endpoint path. Health endpoint will be configured on GET http method: GET <health>
