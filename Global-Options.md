@@ -54,7 +54,7 @@ By default, the WebUI auto-detects the S3 and admin gateway URLs from the gatewa
 The `--webui-path-prefix` option mounts the WebUI under a specified path prefix on the WebUI port, useful when the WebUI is served behind a reverse proxy that expects a path prefix. The `--webui-s3-prefix` option additionally serves the WebUI directly on the S3 port at the given path prefix, which allows accessing the WebUI without a separate WebUI port.
 ***
 ```
-   --website value                         enable static website hosting endpoint on the specified listen address (e.g. ':8080'; same forms as --port; can be specified multiple times; requires --website-domain) [$VGW_WEBSITE_PORT]
+   --website value                         enable static website hosting endpoint on the specified listen address (e.g. ':8080'; same forms as --port; can be specified multiple times) [$VGW_WEBSITE_PORT]
    --website-domain value                  base domain for website virtual-host routing (e.g. 'example.com'); host 'blog.example.com' serves bucket 'blog', host 'example.com' serves bucket 'example.com'; when omitted the full hostname is used as the bucket name (catch-all mode, buckets named as FQDNs) [$VGW_WEBSITE_DOMAIN]
    --website-cert value                    TLS cert file for website endpoint (defaults to --cert value when website is enabled) [$VGW_WEBSITE_CERT]
    --website-key value                     TLS key file for website endpoint (defaults to --key value when website is enabled) [$VGW_WEBSITE_KEY]
@@ -126,7 +126,7 @@ The admin-access-log is similar to the access-log option, but is logging access 
 ```
    --log-webhook-url value                 webhook url to send the audit logs [$WEBHOOK, $VGW_LOG_WEBHOOK_URL]
 ```
-The log-webhook-url is optional. When defined, the server will send s3 server access log entries to the provided webhook URL formatted as json. This option can also be set through the `WEBHOOK` or `VGW_LOG_WEBHOOK_URL` environment variables. This option can only be set if access-log is not set. See [Webhook](./Webhook-log-entries) for more details and log format.
+The log-webhook-url is optional. When defined, the server will send s3 server access log entries to the provided webhook URL formatted as JSON. This option can also be set through the `WEBHOOK` or `VGW_LOG_WEBHOOK_URL` environment variables. This option can only be set if access-log is not set. See [Webhook](./Webhook-log-entries) for more details and log format.
 ***
 ```
    --socket-perm value                     file permissions for file-backed UNIX domain sockets (octal, e.g. '0660'); ignored for TCP/IP and abstract namespace sockets [$VGW_SOCKET_PERM]
@@ -137,7 +137,7 @@ The `--socket-perm` option sets the file mode used when the gateway creates file
    --health value                          health check endpoint path. Health endpoint will be configured on GET http method: GET <health>
                                                    NOTICE: the path has to be specified with '/'. e.g /health [$VGW_HEALTH]
 ```
-The health options specifies a health check endpoint often used for load balancers to verify gateway is alive. The health endpoint masks any bucket with this setting. For example, if the health endpoint is set to `/health`, the gateway will not allow creating or listing contents of a bucket called `health`. The health endpoint is unauthenticated, and returns a 200 status for GET.
+The health option specifies a health check endpoint often used for load balancers to verify the gateway is alive. The health endpoint masks any bucket with this setting. For example, if the health endpoint is set to `/health`, the gateway will not allow creating or listing contents of a bucket called `health`. The health endpoint is unauthenticated, and returns a 200 status for GET.
 ***
 ```
    --event-kafka-url value, --eku value    kafka server url to send the bucket notifications. [$VGW_EVENT_KAFKA_URL]
@@ -162,7 +162,7 @@ Bucket events can be sent to a RabbitMQ messaging service. When event-rabbitmq-u
 ```
    --event-webhook-url value, --ewu value          webhook url to send bucket notifications [$VGW_EVENT_WEBHOOK_URL]
 ```
-Bucket events can be sent to a webhook URL. When event-webhook-url is specified, all configured bucket events will be sent to the NATS messaging service. See [Events-Notifications](./Events-Notifications) for more details and format.
+Bucket events can be sent to a webhook URL. When event-webhook-url is specified, all configured bucket events will be sent to the configured webhook endpoint. See [Events-Notifications](./Events-Notifications) for more details and format.
 ***
 ```
    --event-filter value, --ef value                bucket event notifications filters configuration file path [$VGW_EVENT_FILTER]
@@ -276,7 +276,7 @@ The debug option will print debug output such as request signing information.
 The pprof option enables the pprof HTTP server for profiling the gateway while the process is running. See [Profiling](https://github.com/versity/versitygw/wiki/Debugging#profiling) for more information.
 ***
 ```
-   --keep-alive            enable keep-alive connections (for finnicky clients) (default: false) [$VGW_KEEP_ALIVE]
+   --keep-alive            enable keep-alive connections (for finicky clients) (default: false) [$VGW_KEEP_ALIVE]
 ```
 The keep-alive option enables HTTP keep-alive connections. By default, the gateway disables keep-alive to ensure compatibility with a wide range of S3 clients. However, some clients may benefit from keep-alive being enabled. Use this option if you experience connection issues with specific S3 clients.
 ***
