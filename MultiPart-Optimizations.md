@@ -268,7 +268,9 @@ With NFS v4.2, server side copy is enabled. This means that copy_file_range() is
 
 It is presumed that Btrfs would also show the optimized behavior, but it was not explicitly tested for this.
 
-ZFS and ext4 show that copy_file_range() is taking longer due to copying the data from one file to another. So a multipart upload might take twice as long on these filesystems since the data has to be written twice (once for the upload-part, and again for the complete-multipart-upload).
+The ext4 filesystem shows that copy_file_range() is taking longer due to copying the data from one file to another. So a multipart upload might take twice as long on filesystems that do not support cloning blocks/extents since the data has to be written twice (once for the upload-part, and again for the complete-multipart-upload).
+
+Note that ZFS version 2.3.0 (and newer) now has block cloning enabled by default. This enables the performance improvement for complete-multipart-upload.
 
 ScoutFS has a similar optimization, but instead of the reflinks it has an ioctl called move_blocks() that moves extents from one file to another. Since this is moving data instead of copying references, this is incompatible with copy_file_range(). The scoutfs optimization is enabled by invoking the `scoutfs` backend instead of `posix`. For this reason, ScoutFS filesystem should always use `scoutfs` backend since the `posix` backend would fall back to the slower performance for multipart uploads.
 
