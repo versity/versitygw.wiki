@@ -130,3 +130,7 @@ aws --endpoint-url <gateway_endpoint_url> s3api put-bucket-acl --bucket <bucket_
 | READ_ACP | Allows grantee to read the bucket ACL | Same |
 | WRITE_ACP | Allows grantee to write the ACL for the applicable bucket | Same |
 | FULL_CONTROL | Allows grantee the READ, WRITE, READ_ACP, and WRITE_ACP permissions on the bucket | Same |
+
+## Bucket Locations
+
+In S3, individual buckets can have locations different from the default, depending on what location the user specifies when creating the bucket.  In versitygw, buckets all automatically possess the location specified with the `--region` parameter on **versitygw** startup.  The default is `us-east-1`.  Any startup with a different `--region` specified automatically changes the returned **versitygw** bucket locations to that region.
