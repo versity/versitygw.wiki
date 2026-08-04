@@ -35,6 +35,9 @@
       * [Logfile](./S3-server-access-log)
       * [Webhook](./Webhook-log-entries)
   * [WebGUI](./WebGUI)
+  * S3 RDMA
+    * [User Docs](./RDMA-user)
+    * [Developer Docs](./RDMA-devel)
   * [Testing](./Testing)
   * [Third Party Packaging](./Third-Party-Packaging)
   * Developer:
