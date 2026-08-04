@@ -37,7 +37,7 @@
   * [WebGUI](./WebGUI)
   * S3 RDMA
     * [User Docs](./RDMA-User)
-    * [Developer Docs](./RDMA-devel)
+    * [Developer Docs](./RDMA-Devel)
   * [Testing](./Testing)
   * [Third Party Packaging](./Third-Party-Packaging)
   * Developer:
