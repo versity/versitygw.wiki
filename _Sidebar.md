@@ -36,7 +36,7 @@
       * [Webhook](./Webhook-log-entries)
   * [WebGUI](./WebGUI)
   * S3 RDMA
-    * [User Docs](./RDMA-user)
+    * [User Docs](./RDMA-User)
     * [Developer Docs](./RDMA-devel)
   * [Testing](./Testing)
   * [Third Party Packaging](./Third-Party-Packaging)
