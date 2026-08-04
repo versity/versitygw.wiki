@@ -39,7 +39,8 @@ The specific kernel build on the client matters: `nvidia-peermem` (needed for
 the NIC to RDMA directly into GPU memory) was only compatible with the pinned
 `5.14.0-687.15.1.el9_8.x86_64` kernel at the time of validation — newer or
 older Rocky 9 kernel builds are not guaranteed to work with the installed
-NVIDIA driver/peermem module without re-validation.
+NVIDIA driver/peermem module without re-validation. The doca-ofed RDMA stack
+was also required for the GPUdirect support on the client.
 
 ## Building
 
