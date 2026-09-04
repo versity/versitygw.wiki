@@ -343,7 +343,7 @@ Three stat cards — **IAM Users**, **Roles** and **OIDC Providers** — each lo
 
 The **My Identity** card is built from STS `GetCallerIdentity`, the one call every valid credential can make. It shows a **Root** or **IAM User** badge, the caller's ARN, the user ID and the account, and fills in Path, Created and an access-key count opportunistically from `GetUser` and `ListAccessKeys`, leaving those rows out when they are denied. For an IAM user it also links straight into that user's manage view, deliberately bypassing the users table: listing users is a separate permission that a self-service identity will not hold.
 
-<img width="1440" height="800" alt="iam-overview" src="https://github.com/user-attachments/assets/3ac34103-943d-45c7-ba83-496f28677109" />
+<img width="1440" height="600" alt="iam-overview" src="https://github.com/user-attachments/assets/3ac34103-943d-45c7-ba83-496f28677109" />
 
 # IAM Users
 
