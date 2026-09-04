@@ -159,7 +159,7 @@ Advanced Options holds three endpoint fields, and the page rearranges itself as 
 * **Region** and **Bucket Addressing Style** are hidden when the S3 endpoint is blank and an IAM endpoint is set, since both only describe how to talk to an S3 gateway.
 * Either endpoint alone is a complete sign-in; only both blank is refused.
 
-<img width="1440" height="800" alt="login-iam-endpoint" src="https://github.com/user-attachments/assets/57477894-662e-4bdb-98a1-fa7b7cca153e" />
+<img width="960" height="600" alt="login-iam-endpoint" src="https://github.com/user-attachments/assets/57477894-662e-4bdb-98a1-fa7b7cca153e" />
 
 ---
 
@@ -198,7 +198,7 @@ The management pages are not admin-only. Any S3 session in a standalone-IAM depl
 
 Which buckets a caller may see and act on is decided per request by policy rather than by ownership; see [Standalone IAM Service](./Standalone-IAM) for the data-plane consequences.
 
-<img width="1440" height="800" alt="buckets-iam-managed" src="https://github.com/user-attachments/assets/fd2e3047-4325-4668-9c76-b3d74e4f9e3f" />
+<img width="960" height="600" alt="buckets-iam-managed" src="https://github.com/user-attachments/assets/fd2e3047-4325-4668-9c76-b3d74e4f9e3f" />
 
 ---
 
@@ -343,17 +343,17 @@ Three stat cards — **IAM Users**, **Roles** and **OIDC Providers** — each lo
 
 The **My Identity** card is built from STS `GetCallerIdentity`, the one call every valid credential can make. It shows a **Root** or **IAM User** badge, the caller's ARN, the user ID and the account, and fills in Path, Created and an access-key count opportunistically from `GetUser` and `ListAccessKeys`, leaving those rows out when they are denied. For an IAM user it also links straight into that user's manage view, deliberately bypassing the users table: listing users is a separate permission that a self-service identity will not hold.
 
-<img width="1440" height="600" alt="iam-overview" src="https://github.com/user-attachments/assets/3ac34103-943d-45c7-ba83-496f28677109" />
+<img width="960" height="600" alt="iam-overview" src="https://github.com/user-attachments/assets/3ac34103-943d-45c7-ba83-496f28677109" />
 
 # IAM Users
 
 The IAM Users page lists the users held by the standalone IAM service — **Path**, **User Name**, **ARN**, **Created**, and per-row Manage and delete actions — with a search box over the loaded rows, a path-prefix filter that narrows the server-side listing, and **Load More** paging through 100 users at a time. If listing is denied the page offers an escape hatch: open a single user by name. Listing users and acting on one are separate permissions.
 
-<img width="1440" height="800" alt="iam-users-list" src="https://github.com/user-attachments/assets/cc0a9177-52dd-4265-9beb-0be47d20de65" />
+<img width="960" height="600" alt="iam-users-list" src="https://github.com/user-attachments/assets/cc0a9177-52dd-4265-9beb-0be47d20de65" />
 
 **Create IAM User** asks for a name, an optional set of tags, and a path under Advanced Options.
 
-<img width="1440" height="800" alt="create-iam-user" src="https://github.com/user-attachments/assets/7dd54132-854c-489b-a614-cb8a9978bef6" />
+<img width="960" height="600" alt="create-iam-user" src="https://github.com/user-attachments/assets/7dd54132-854c-489b-a614-cb8a9978bef6" />
 
 The **Manage** view has four sections, each loaded and authorized independently, so one denial does not blank the rest.
 
@@ -364,19 +364,19 @@ The **Manage** view has four sections, each loaded and authorized independently,
 
 The **Edit Tags** dialog is shared by all three IAM pages. It edits the whole tag set at once and applies it as the minimal pair of calls — one untag for the keys that disappeared, one tag for those added or changed, removals first so they free room under the tag cap. It switches to a case-sensitive mode for OIDC providers, whose tag keys are byte-exact where user and role keys fold; see [IAM API Reference](./IAM-API).
 
-<img width="1440" height="800" alt="iam-user-tags" src="https://github.com/user-attachments/assets/391199a2-c980-430a-821b-08b506916508" />
+<img width="960" height="600" alt="iam-user-tags" src="https://github.com/user-attachments/assets/391199a2-c980-430a-821b-08b506916508" />
 
-<img width="1440" height="800" alt="iam-user-inline-policies" src="https://github.com/user-attachments/assets/734c0e65-69bf-4c8a-b81d-7689392191a8" />
+<img width="960" height="600" alt="iam-user-inline-policies" src="https://github.com/user-attachments/assets/734c0e65-69bf-4c8a-b81d-7689392191a8" />
 
 # IAM Roles
 
 The IAM Roles page lists roles with **Path**, **Role Name**, **ARN**, **Created** and **Max Session**, with the same search box, path-prefix filter and **Load More** paging as the users list.
 
-<img width="1440" height="800" alt="iam-roles-list" src="https://github.com/user-attachments/assets/50f35076-1a73-4939-80bf-232f203f8b8a" />
+<img width="960" height="600" alt="iam-roles-list" src="https://github.com/user-attachments/assets/50f35076-1a73-4939-80bf-232f203f8b8a" />
 
 **Create Role** is a two-step wizard — role details, then the trust policy in the shared editor — because a role cannot exist without a trust policy. Everything else is fixed at creation: only the trust policy, the tags and the inline policies can be changed afterwards. The **Manage Role** view then carries read-only details, Tags, the Trust Policy with its own editor, and Inline Policies — the same sections as a user, minus access keys. For trust-policy grammar and the assume-role flow itself, see [STS & Web Identity](./STS-Web-Identity).
 
-<img width="1440" height="800" alt="role-trust-policy-editor" src="https://github.com/user-attachments/assets/4cb77d0c-68f7-4b0a-8df3-1cfa3fcd545a" />
+<img width="960" height="600" alt="role-trust-policy-editor" src="https://github.com/user-attachments/assets/4cb77d0c-68f7-4b0a-8df3-1cfa3fcd545a" />
 
 # IAM Providers
 
@@ -384,7 +384,7 @@ The IAM Providers page manages the OIDC identity providers a role's trust policy
 
 The list shows the provider host, derived from the ARN without an extra call per row, plus the full ARN. There is no path filter and no paging, because the list call returns provider ARNs only; URL, client IDs and thumbprints load when a provider is opened.
 
-<img width="1440" height="800" alt="iam-providers-list" src="https://github.com/user-attachments/assets/12e6182e-f75b-4066-a3a4-e5cdc4779162" />
+<img width="960" height="600" alt="iam-providers-list" src="https://github.com/user-attachments/assets/12e6182e-f75b-4066-a3a4-e5cdc4779162" />
 
 Two API asymmetries the UI cannot hide:
 
@@ -393,7 +393,7 @@ Two API asymmetries the UI cannot hide:
 
 Leaving the thumbprint list blank on **Create Provider** makes the server fetch one over a live TLS connection to the URL — unless the service was started with `--disable-oidc-thumbprint-autofetch`, in which case a blank list is an error. The provider URL cannot be changed after creation.
 
-<img width="1440" height="800" alt="iam-provider-manage" src="https://github.com/user-attachments/assets/d2f29509-e60f-45b8-860d-53cdea08c891" />
+<img width="960" height="600" alt="iam-provider-manage" src="https://github.com/user-attachments/assets/d2f29509-e60f-45b8-860d-53cdea08c891" />
 
 ---
 
