@@ -28,7 +28,7 @@ Examples:
 ROOT_ACCESS_KEY=myaccess ROOT_SECRET_KEY=mysecret ./versitygw --iam-dir /tmp/vgw --webui :8080 posix --versioning-dir /tmp/vers /tmp/vgw
 ```
 ```
-versitygw --access myaccess --secret mysecret --iam-dir /tmp/vgw --webui :8080 posix posix --versioning-dir /tmp/vers /tmp/gw
+versitygw --access myaccess --secret mysecret --iam-dir /tmp/vgw --webui :8080 posix --versioning-dir /tmp/vers /tmp/vgw
 ```
 
 # Test client interactions
@@ -49,3 +49,23 @@ aws --endpoint-url http://127.0.0.1:7070 s3 cp localfile s3://mybucket/test/file
 
 # Test WebUI
 Open a browser on [http://127.0.0.1:8080](http://127.0.0.1:8080) and login with acesskey/secretkey credentials (myaccess/mysecret).
+
+# Run the standalone IAM service
+For identity policies, IAM roles, access key management and OIDC federation, run the standalone IAM service instead of `--iam-dir`. Global options come before the `iam` subcommand, `--dir` after it, and the storage directory must already exist — the service does not create it.
+```
+mkdir -p /tmp/versitygw-iam
+versitygw --port 127.0.0.1:7071 --access myaccess --secret mysecret iam --dir /tmp/versitygw-iam --private-ports /tmp/vgw-iam.sock
+```
+
+Users are created with the standard AWS CLI against the service, not with `versitygw admin`:
+```
+aws --endpoint-url http://127.0.0.1:7071 iam create-user --user-name bob
+aws --endpoint-url http://127.0.0.1:7071 iam create-access-key --user-name bob
+```
+
+`--private-ports` above is the private endpoint the S3 gateway talks to. Point a gateway at the same socket; a unix socket needs no certificates:
+```
+versitygw --access myaccess --secret mysecret --iam-standalone-endpoint /tmp/vgw-iam.sock posix /tmp/vgw
+```
+
+See [Standalone IAM Service](./Standalone-IAM) for what changes on the S3 data plane and [Setup & Gateway Integration](./Standalone-IAM-Setup) for the full configuration.

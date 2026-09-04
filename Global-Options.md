@@ -12,18 +12,20 @@ BuildTime: 2023-05-29_05:16:34AM
 ```
 ***
 ```
-   --port value, -p value  gateway listen address: <ip>:<port>, :<port>, /path/to/socket for file-backed UNIX sockets, or @name for Linux abstract namespace sockets (default: ":7070") (can be specified multiple times) [$VGW_PORT]
+   --port value, -p value  gateway listen address: <ip>:<port>, :<port>, /path/to/socket for file-backed UNIX sockets, or @name for Linux abstract namespace sockets (can be specified multiple times for listening on multiple addresses) (default: ":7070") [$VGW_PORT]
 ```
 The port option specifies the listening address for the S3 server. It accepts TCP addresses in the form `<ip>:<port>` (listen on a specific network interface) or `:<port>` (listen on all interfaces). The `<ip>` can be IP dotted notation or a resolvable hostname; the `<port>` can be a numeric port or a service name from `/etc/services`. UNIX socket paths are also supported (e.g. `/run/vgw/s3.sock` for a file-backed socket, or `@vgw-s3` for a Linux abstract namespace socket). The option can be specified multiple times to listen on multiple addresses simultaneously.
 
 This option determines the S3 client endpoint to use. For example `--port 192.168.0.1:6000` would require the S3 client to configure a server endpoint such as `http://192.168.0.1:6000`.
 ***
 ```
-   --access value          root user access key [$ROOT_ACCESS_KEY_ID, $ROOT_ACCESS_KEY]
-   --secret value          root user secret access key [$ROOT_SECRET_ACCESS_KEY, $ROOT_SECRET_KEY]
-   --region value          s3 region string (default: "us-east-1") [$VGW_REGION]
+   --access value, -a value  root user access key [$ROOT_ACCESS_KEY_ID, $ROOT_ACCESS_KEY]
+   --secret value, -s value  root user secret access key [$ROOT_SECRET_ACCESS_KEY, $ROOT_SECRET_KEY]
+   --region value, -r value  s3 region string (default: "us-east-1") [$VGW_REGION]
 ```
 The `access` and `secret` options will specify the root account credentials. The root account is granted full authorization to all API requests after authentication. This is generally useful for creating user level buckets and assigning ACL grants. The `access` and `secret` options can be specified through environment variables (access: ROOT_ACCESS_KEY_ID or ROOT_ACCESS_KEY) (secret: ROOT_SECRET_ACCESS_KEY or ROOT_SECRET_KEY) or with the command line options. The environment variables can help to hide the credentials from process listings. The region is an optional argument, and will default to `us-east-1` if not specified.
+
+The same `--access` and `--secret` options supply the root credentials for the standalone IAM service when running the `versitygw iam` command, where both are required. See [Standalone-IAM-Setup](./Standalone-IAM-Setup) for details.
 ***
 ```
    --max-connections value, --mc value     maximum number of concurrent connections s3 api server may serve (default: 250000) [$VGW_MAX_CONNECTIONS]
@@ -32,7 +34,7 @@ The `access` and `secret` options will specify the root account credentials. The
 The `--max-connections` option limits the total number of concurrent TCP connections the S3 API server will accept. The `--max-requests` option limits the number of requests actively being processed at any given time. These limits help protect the gateway from being overwhelmed under heavy load. Requests that exceed the max-requests limit will receive a 503 response. The defaults of 250,000 concurrent connections and 100,000 in-flight requests are suitable for most deployments.
 ***
 ```
-   --webui value                           enable WebUI server on the specified listen address (e.g. ':7071', '127.0.0.1:7071', 'localhost:7071', '/run/vgw/webui.sock'; supports the same address forms as --port; can be specified multiple times; disabled when omitted) [$VGW_WEBUI_PORT]
+   --webui value                           enable WebUI server on the specified listen address (e.g. ':7071', '127.0.0.1:7071', 'localhost:7071', '/run/vgw/webui.sock'; supports the same UNIX socket forms as --port; can be specified multiple times for listening on multiple addresses; disabled when omitted) [$VGW_WEBUI_PORT]
    --webui-cert value                      TLS cert file for WebUI (defaults to --cert value when WebUI is enabled) [$VGW_WEBUI_CERT]
    --webui-key value                       TLS key file for WebUI (defaults to --key value when WebUI is enabled) [$VGW_WEBUI_KEY]
    --webui-no-tls                          disable TLS for WebUI even if TLS is configured for the gateway (default: false) [$VGW_WEBUI_NO_TLS]
@@ -44,17 +46,20 @@ The `--webui-cert` and `--webui-key` options specify separate TLS certificate fi
 ```
    --webui-gateways value [ --webui-gateways value ]             override auto-detected S3 gateway URLs for WebUI (e.g. 'http://localhost:7070', 'https://s3.example.com'; can be specified multiple times) [$VGW_WEBUI_GATEWAYS]
    --webui-admin-gateways value [ --webui-admin-gateways value ] override auto-detected admin gateway URLs for WebUI (e.g. 'http://localhost:7080', 'https://admin.example.com'; can be specified multiple times) [$VGW_WEBUI_ADMIN_GATEWAYS]
+   --webui-iam-gateways value [ --webui-iam-gateways value ]     standalone IAM service URLs offered to the WebUI login page (e.g. 'http://localhost:7076', 'https://iam.example.com'; can be specified multiple times). Not auto-detected from an S3 gateway: the IAM service is a separate process. Setting this also tells the WebUI that the standalone IAM service, not the admin API, manages this deployment: the admin endpoint is ignored entirely (hidden from the login page along with every admin-API surface), and the management pages run on the S3 and IAM APIs alone [$VGW_WEBUI_IAM_GATEWAYS]
 ```
 By default, the WebUI auto-detects the S3 and admin gateway URLs from the gateway's listen address configuration. The `--webui-gateways` option overrides the auto-detected S3 gateway URLs presented to the WebUI, useful when the gateway is behind a reverse proxy or load balancer and the publicly accessible URL differs from the local listen address. Similarly, `--webui-admin-gateways` overrides the auto-detected admin gateway URLs. Both options can be specified multiple times to provide multiple gateway endpoints.
+
+The `--webui-iam-gateways` URLs are never auto-detected because the IAM service is a separate process, and setting the option switches the WebUI into standalone IAM mode, hiding the admin endpoint and every admin-API surface. A browser served from a different origin than the IAM service also needs `--cors-allow-origin` set on the `versitygw iam` process. See [WebGUI](./WebGUI) and [Standalone-IAM-Setup](./Standalone-IAM-Setup).
 ***
 ```
-   --webui-path-prefix value               mount the WebUI under a path prefix (e.g. '/ui'); must be a single segment path starting with '/' [$VGW_WEBUI_PATH_PREFIX]
+   --webui-path-prefix value               mount the WebUI under a path prefix (e.g. '/ui'); must be single segment path that starts with '/' [$VGW_WEBUI_PATH_PREFIX]
    --webui-s3-prefix value                 mount the WebUI on the S3 port at the given path prefix (e.g. '/ui'); must start with '/', must not be '/', and must not end with '/' [$VGW_WEBUI_S3_PREFIX]
 ```
 The `--webui-path-prefix` option mounts the WebUI under a specified path prefix on the WebUI port, useful when the WebUI is served behind a reverse proxy that expects a path prefix. The `--webui-s3-prefix` option additionally serves the WebUI directly on the S3 port at the given path prefix, which allows accessing the WebUI without a separate WebUI port.
 ***
 ```
-   --website value                         enable static website hosting endpoint on the specified listen address (e.g. ':8080'; same forms as --port; can be specified multiple times) [$VGW_WEBSITE_PORT]
+   --website value                         enable static website hosting endpoint on the specified listen address (e.g. ':8080'; same forms as --port; can be specified multiple times; requires --website-domain) [$VGW_WEBSITE_PORT]
    --website-domain value                  base domain for website virtual-host routing (e.g. 'example.com'); host 'blog.example.com' serves bucket 'blog', host 'example.com' serves bucket 'example.com'; when omitted the full hostname is used as the bucket name (catch-all mode, buckets named as FQDNs) [$VGW_WEBSITE_DOMAIN]
    --website-cert value                    TLS cert file for website endpoint (defaults to --cert value when website is enabled) [$VGW_WEBSITE_CERT]
    --website-key value                     TLS key file for website endpoint (defaults to --key value when website is enabled) [$VGW_WEBSITE_KEY]
@@ -62,14 +67,16 @@ The `--webui-path-prefix` option mounts the WebUI under a specified path prefix 
 ```
 The `--website` option enables a static website hosting endpoint on one or more listen addresses using the same address forms as `--port` (TCP addresses, UNIX socket paths, and Linux abstract namespace sockets). This endpoint serves bucket website content and is disabled unless `--website` is specified.
 
-The `--website-domain` option controls virtual-host bucket mapping for the website endpoint. With `--website-domain example.com`, requests for `blog.example.com` serve bucket `blog`, and requests for `example.com` serve bucket `example.com`. If `--website-domain` is omitted, the full request hostname is used as the bucket name (catch-all mode for FQDN-named buckets).
+The `--website-domain` option controls virtual-host bucket mapping for the website endpoint. With `--website-domain example.com`, requests for `blog.example.com` serve bucket `blog`, and requests for `example.com` serve bucket `example.com`. If `--website-domain` is omitted, the full request hostname is used as the bucket name (catch-all mode for FQDN-named buckets). The `--website` usage text describes `--website-domain` as required, but the gateway does not enforce it at startup: with `--website` set and `--website-domain` empty the website endpoint starts in catch-all mode and prints `initializing website endpoint (catch-all)`.
 
 The `--website-cert` and `--website-key` options configure TLS specifically for the website endpoint. When website hosting is enabled and these are not set, they default to `--cert` and `--key`. Use `--website-no-tls` to force plaintext HTTP on the website endpoint even if TLS is configured for the main gateway.
 ***
 ```
-   --cors-allow-origin value               default CORS Access-Control-Allow-Origin value (applied when no bucket CORS configuration exists, and for admin APIs) [$VGW_CORS_ALLOW_ORIGIN]
+   --cors-allow-origin value               default CORS Access-Control-Allow-Origin value (applied when no bucket CORS configuration exists, for admin APIs, and for the standalone IAM API); required on the 'iam' command before a browser-based WebUI on another origin can reach it [$VGW_CORS_ALLOW_ORIGIN]
 ```
 The `cors-allow-origin` option sets a default CORS (Cross-Origin Resource Sharing) Access-Control-Allow-Origin header value. This is applied when no bucket-specific CORS configuration exists, and is also used for admin API responses. This is useful for allowing web applications from specific domains to access the gateway.
+
+This option applies to the `versitygw iam` command as well, where it governs the public IAM API: a browser-based WebUI on a different origin than the standalone IAM service cannot reach it until the `iam` process is given a matching value. Starting `iam` with `--webui` but no `--cors-allow-origin` defaults the value to `*` and warns on stderr (see [WebGUI](./WebGUI)). Requests that carry no `Origin` header are never touched by the CORS middleware, so command line and SDK clients are unaffected.
 ***
 ```
    --cert value            TLS cert file [$VGW_CERT]
@@ -78,7 +85,7 @@ The `cors-allow-origin` option sets a default CORS (Cross-Origin Resource Sharin
 The `cert` and `key` values are optional. When not specified, the server will not use TLS. To enable TLS connections, both `cert` and `key` must be provided. The value for these options are the filenames for the respective options. The files must contain PEM encoded data. The certificate file may contain intermediate certificates following the leaf certificate to form a certificate chain.
 ***
 ```
-   --admin-port value, --ap value          gateway admin server listen address: <ip>:<port>, :<port>, /path/to/socket for file-backed UNIX sockets, or @name for Linux abstract namespace sockets (can be specified multiple times) [$VGW_ADMIN_PORT]
+   --admin-port value, --ap value          gateway admin server listen address: <ip>:<port>, :<port>, /path/to/socket for file-backed UNIX sockets, or @name for Linux abstract namespace sockets (can be specified multiple times for listening on multiple addresses) [$VGW_ADMIN_PORT]
    --admin-cert value                      TLS cert file for admin server [$VGW_ADMIN_CERT]
    --admin-cert-key value                  TLS key file for admin server [$VGW_ADMIN_CERT_KEY]
 ```
@@ -172,7 +179,7 @@ Bucket events can be filtered using the notifications filters configuration file
 ```
    --iam-dir value                         if defined, run internal iam service within this directory [$VGW_IAM_DIR]
 ```
-The iam-dir option will enable the internal IAM service with accounts stored in a file under the specified directory. This is provided to minimize dependencies on outside services for basic functionality. The local account files are plain text and only protected with file permissions. This IAM service is added for convenience, but is not considered as secure or scalable as a dedicated IAM service. See [Multi-Tenant](./Multi-Tenant#iam-internal) for more details.
+The iam-dir option will enable the internal IAM service with accounts stored in a file under the specified directory. This is provided to minimize dependencies on outside services for basic functionality. The local account files are plain text and only protected with file permissions. This IAM service is added for convenience, but is not considered as secure or scalable as a dedicated IAM service. See [Multi-Tenant](./Multi-Tenant#iam-internal) for more details. This internal backend is unrelated to the standalone IAM service selected by `--iam-standalone-endpoint`. The `VGW_IAM_DIR` environment variable is shared with the `--dir` option of the `versitygw iam` command, but the two on-disk formats are different and incompatible.
 ***
 ```
    --iam-ldap-url value                    ldap server url to store iam data [$VGW_IAM_LDAP_URL]
@@ -205,7 +212,7 @@ The ldap options will enable the LDAP IAM service with accounts stored in an ext
    --iam-vault-client_cert value                   vault client TLS certificate [$VGW_IAM_VAULT_CLIENT_CERT]
    --iam-vault-client_cert_key value               vault client TLS certificate key [$VGW_IAM_VAULT_CLIENT_CERT_KEY]
 ```
-The Vault IAM options enable the HashiCorp Vault IAM service with accounts stored in a Vault server. This service stores IAM credentials in the kv-v2 engine and supports root token authentication (not recommended for production) and role-based authentication. The gateway uses the access key as the key and stores the JSON serialized account data as the value. This IAM service is intended to be managed through the versitygw admin commands similar to the internal IAM service. See [IAM-Vault](./IAM-Vault) for more details and configuration examples.
+The Vault IAM options enable the HashiCorp Vault IAM service with accounts stored in a Vault server. This service stores IAM credentials in the kv-v2 engine and supports root token authentication (not recommended for production) and role-based authentication. The gateway uses the access key as the key and stores the JSON serialized account data as the value. This IAM service is intended to be managed through the versitygw admin commands similar to the internal IAM service. See [IAM-Vault](./IAM-Vault) for more details and configuration examples. The standalone IAM service has its own `--vault-*` options that share these `VGW_IAM_VAULT_*` environment variables, so one environment file configures both.
 ***
 ```
    --s3-iam-access value                   s3 IAM access key [$VGW_S3_IAM_ACCESS_KEY]
@@ -220,11 +227,24 @@ The S3 IAM service is similar to the internal IAM service, but instead stores th
 ```
    --ipa-host value                                FreeIPA server url e.g. https://ipa.example.test [$VGW_IPA_HOST]
    --ipa-vault-name value                          A name of the user vault containing their secret [$VGW_IPA_VAULT_NAME]
-   --ipa-user value                                Username used to connect to FreeIPA. Needs permissions to read user vault contents [$VGW_IPA_USER]
-   --ipa-password value                            Password of the user used to connect to FreeIPA. [$VGW_IPA_PASSWORD]
-   --ipa-insecure                                  Disable TLS certificate verification for the FreeIPA server (insecure, for self-signed certificates) (default: false) [$VGW_IPA_INSECURE]
+   --ipa-user value                                Username used to connect to FreeIPA (requires permissions to read user vault contents) [$VGW_IPA_USER]
+   --ipa-password value                            Password of the user used to connect to FreeIPA [$VGW_IPA_PASSWORD]
+   --ipa-insecure                                  Disable verify TLS certificate of FreeIPA server (default: false) [$VGW_IPA_INSECURE]
 ```
 The ipa options will enable the [FreeIPA](https://www.freeipa.org) IAM service. This service does not allow user management through `versitygw admin` commands, and instead requires accounts be directly managed in the FreeIPA server. See [Multi-Tenant](./Multi-Tenant#iam-freeipa) for more details.
+***
+```
+   --iam-standalone-endpoint value            standalone IAM service private-endpoint address: a unix socket path, or <host>:<port> when mTLS (--iam-standalone-client-cert/-key/--iam-standalone-server-ca) is also configured [$VGW_IAM_STANDALONE_ENDPOINT]
+   --iam-standalone-access value              access key this gateway signs its own calls to the standalone IAM service with (must be set together with --iam-standalone-secret; both default to --access/--secret root) [$VGW_IAM_STANDALONE_ACCESS]
+   --iam-standalone-secret value              secret key this gateway signs its own calls to the standalone IAM service with (must be set together with --iam-standalone-access; both default to --access/--secret root) [$VGW_IAM_STANDALONE_SECRET]
+   --iam-standalone-client-cert value         client TLS certificate this gateway presents to the standalone IAM service (required for a non-unix-socket --iam-standalone-endpoint) [$VGW_IAM_STANDALONE_CLIENT_CERT]
+   --iam-standalone-client-cert-key value     private key for --iam-standalone-client-cert [$VGW_IAM_STANDALONE_CLIENT_CERT_KEY]
+   --iam-standalone-server-ca value           PEM-encoded CA bundle used to verify the standalone IAM service's server certificate (required for a non-unix-socket --iam-standalone-endpoint) [$VGW_IAM_STANDALONE_SERVER_CA]
+   --iam-standalone-default-uid value         POSIX uid assigned to every account resolved through the standalone IAM backend (it has no per-user POSIX identity of its own) (default: 0) [$VGW_IAM_STANDALONE_DEFAULT_UID]
+   --iam-standalone-default-gid value         POSIX gid assigned to every account resolved through the standalone IAM backend (default: 0) [$VGW_IAM_STANDALONE_DEFAULT_GID]
+   --iam-standalone-default-project-id value  project id assigned to every account resolved through the standalone IAM backend (default: 0) [$VGW_IAM_STANDALONE_DEFAULT_PROJECT_ID]
+```
+These options connect the S3 gateway to a standalone IAM service, the separate `versitygw iam` process described in [Standalone-IAM](./Standalone-IAM). Setting `--iam-standalone-endpoint` selects that backend and takes precedence over every other IAM option on this page. `--iam-standalone-access` and `--iam-standalone-secret` must be set together or both left empty, in which case the gateway signs its calls to the IAM service with the root credentials from `--access`/`--secret`. The three `--iam-standalone-default-*` values are process-wide and apply to every account resolved through this backend, because the IAM service carries no per-user POSIX identity. Setup, certificate generation and the matching options on the service side are in [Standalone-IAM-Setup](./Standalone-IAM-Setup).
 ***
 ```
    --iam-cache-disable                     disable local iam cache (default: false) [$VGW_IAM_CACHE_DISABLE]
@@ -232,7 +252,7 @@ The ipa options will enable the [FreeIPA](https://www.freeipa.org) IAM service. 
    --iam-cache-prune value                 local iam cache cleanup interval (seconds) (default: 3600) [$VGW_IAM_CACHE_PRUNE]
    --iam-debug                             enable IAM debug output (default: false) [$VGW_IAM_DEBUG]
 ```
-The IAM cache is intended to ease the load on the IAM service and increase the Gateway performance by caching accounts and credentials for the TTL time interval. Disabling this will cause a request to the configured IAM service for each incoming request to retrieve the corresponding account credentials. The cache is enabled by default. The TTL specifies how long to cache credentials, and the prune value determines the interval for expired entries to be removed from the cache. Increasing the TTL may lessen the load on the IAM service backend, but may have out of date account info until the next interval. Increasing the prune value may reduce memory use at the cost of added CPU to check cache expirations. See [Multi-Tenant](./Multi-Tenant#iam-cache) for more details.
+The IAM cache is intended to ease the load on the IAM service and increase the Gateway performance by caching accounts and credentials for the TTL time interval. Disabling this will cause a request to the configured IAM service for each incoming request to retrieve the corresponding account credentials. The cache is enabled by default. The TTL specifies how long to cache credentials, and the prune value determines the interval for expired entries to be removed from the cache. Increasing the TTL may lessen the load on the IAM service backend, but may have out of date account info until the next interval. Increasing the prune value may reduce memory use at the cost of added CPU to check cache expirations. See [Multi-Tenant](./Multi-Tenant#iam-cache) for more details. These options have no effect when `--iam-standalone-endpoint` is set; the standalone IAM backend is never cache-wrapped. `--iam-debug` only instruments the LDAP and S3 IAM backends, and produces no output unless `--log-level` is set to something other than `silent`.
 ***
 ```
    --readonly                                      allow only read operations across all the gateway (default: false) [$VGW_READ_ONLY]
@@ -266,9 +286,12 @@ Setting metrics-statsd-servers enables sending StatsD metrics to the provided en
 Setting metrics-dogstatsd-servers enables sending DataDog DogStatsD StatsD metrics to the provided endpoints. The value for this option is a comma separated list of all endpoints that metrics should be sent to. The typical value for this would be the local DataDog agent listening on `127.0.0.1:8125`. See [Metrics](./Metrics) for more details.
 ***
 ```
-   --debug                   enable debug output (default: false) [$VGW_DEBUG]
+   --log-level value         debug logger verbosity: "silent" (default, no debug output), "debug" (full request/response logging with secrets and tokens masked), or "unsafe" (full logging with NO masking -- prints access keys, secrets, session tokens, and signatures in the clear; only use for local troubleshooting, never in production) (default: "silent") [$VGW_LOG_LEVEL]
+   --debug                   enable debug output (deprecated: use --log-level=debug for finer-grained control) (default: false) [$VGW_DEBUG]
 ```
-The debug option will print debug output such as request signing information.
+The three log-level values are parsed case insensitively; any other value fails at startup with `invalid log level "<value>": must be one of 'silent', 'debug', 'unsafe'`. Note that `unsafe` masks nothing, printing access keys, secret keys, session tokens and signatures in the clear, so use it only for local troubleshooting and never in production.
+
+`--debug` is a deprecated alias for `--log-level=debug`. Passing it prints `WARNING: --debug is deprecated; use --log-level=debug for finer-grained control over debug logging` to stderr, and only raises the level when `--log-level` is still at its `silent` default; any explicit `--log-level` wins. Both options also apply to the `versitygw iam` command. See [Debugging](./Debugging) for more details.
 ***
 ```
    --pprof value             enable pprof debug on specified port [$VGW_PPROF]
@@ -276,7 +299,7 @@ The debug option will print debug output such as request signing information.
 The pprof option enables the pprof HTTP server for profiling the gateway while the process is running. See [Profiling](https://github.com/versity/versitygw/wiki/Debugging#profiling) for more information.
 ***
 ```
-   --keep-alive            enable keep-alive connections (for finicky clients) (default: false) [$VGW_KEEP_ALIVE]
+   --keep-alive            enable keep-alive connections (default: false) [$VGW_KEEP_ALIVE]
 ```
 The keep-alive option enables HTTP keep-alive connections. By default, the gateway disables keep-alive to ensure compatibility with a wide range of S3 clients. However, some clients may benefit from keep-alive being enabled. Use this option if you experience connection issues with specific S3 clients.
 ***
@@ -284,3 +307,7 @@ The keep-alive option enables HTTP keep-alive connections. By default, the gatew
    --help, -h              show help
 ```
 The help option prints the command usage and exits.
+***
+Global options must be given before the subcommand, as in `versitygw <global options> iam <iam options>`; one placed after `iam` is rejected with `Incorrect Usage: flag provided but not defined`.
+
+The `iam` command uses these global options: `--access` and `--secret` (both required here, supplying the IAM service root credentials), `--port` (defaults to `:7070` and sets the public IAM API listen addresses), `--cert` and `--key`, `--max-connections` and `--max-requests`, `--cors-allow-origin`, `--health`, `--socket-perm`, `--keep-alive`, `--quiet`, `--log-level`, `--debug`, `--pprof`, `--region` (which only seeds the WebUI region selector, since the IAM and STS APIs always sign in `us-east-1`), and the WebUI options `--webui`, `--webui-cert`, `--webui-key`, `--webui-no-tls`, `--webui-path-prefix`, `--webui-gateways`, `--webui-admin-gateways` and `--webui-iam-gateways`. Every other global option is accepted but silently ignored, including `--iam-dir`, the other IAM backend options and `--webui-s3-prefix`. The command's own options (`--dir`, the `--vault-*` set, the `--private-*` set, `--disable-oidc-thumbprint-autofetch` and `--quiet`) are documented in [Standalone-IAM-Setup](./Standalone-IAM-Setup).

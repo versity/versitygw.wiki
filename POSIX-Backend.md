@@ -93,6 +93,8 @@ The gateway root directory must be specified with the posix subcommand. The gate
    --chgid     chgrp newly created files and directories to client account GID (default: false) [$VGW_CHOWN_GID]
 ```
 When multi-tenant accounts include UID and GID, these settings will enable setting the directory/file ownership to the corresponding UID/GID when uploading objects.
+
+Under the [standalone IAM service](./Standalone-IAM) there is no per-user POSIX identity to map: every account, root included, gets the process-wide `--iam-standalone-default-uid`/`-gid`/`-project-id` (all default `0`), so per-user file ownership is unavailable and those ids must be ones the gateway can actually chown to, or writes fail with `operation not permitted`. The gateway warns at startup when `--chuid`/`--chgid` are set and its euid is not `0`. See [Setup & Gateway Integration](./Standalone-IAM-Setup).
 ***
 ```
    --bucketlinks       allow symlinked directories at bucket level to be treated as buckets (default: false) [$VGW_BUCKET_LINKS]
@@ -118,7 +120,7 @@ The `--concurrency` option limits the maximum number of concurrent filesystem op
    --sidecar value         use provided sidecar directory to store metadata [$VGW_META_SIDECAR]
    --nometa                disable metadata storage (default: false) [$VGW_META_NONE]
 ```
-By default for POSIX backend, metadata is stored using extended attributes (xattrs). However, on filesystems that do not support xattrs, these are alternative options. See [Metadata](./POSIX-Metadata) for more details.
+By default for POSIX backend, metadata is stored using extended attributes (xattrs). However, on filesystems that do not support xattrs, these are alternative options. See [Metadata](./POSIX-metadata) for more details.
 ***
 ```
    --disableotmp           disable O_TMPFILE support for new objects (default: false) [$VGW_DISABLE_OTMP]

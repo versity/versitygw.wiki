@@ -1,34 +1,55 @@
+This page describes how **versitygw** differs from AWS S3 and AWS IAM in everyday use.
+
+> [!NOTE]
+> Several of the differences below depend on the IAM backend. The built-in backends (`--iam-dir`, LDAP, Vault, FreeIPA, S3) use the single-identifier account model described here; the [standalone IAM service](./Standalone-IAM) serves a subset of the AWS IAM Query API instead, with separate user names, access keys, roles and inline identity policies.
+
 ## User creation/management/deletion
 
-* Listing users is done by the **versitygw** **admin** tool as opposed to `aws iam list-users`.
-* With **versitygw**, user (IAM) policies are not used.  If, for example, granting an account with **user** permissions access to certain files in a bucket that the user does not own, only the bucket policy or ACLs needs to be changed to allow the user access.
-* If using **versitygw**, it is unnecessary to delete user fields such as access keys before deleting the user.
-* The addition of the ID and password is required for user creation, and so running the `aws iam create-access-key` command isn't necessary to provide a key ID and password (or secret key) to be able to access buckets with the **aws** **s3** and **s3api** tools.  Also, in **versitygw**, there are not separate usernames and access key IDs, and only a single username which corresponds to both is used.
-* Since **versitygw** uses a single username, the IAM access key ID change propagation delay isn't a concern, so no wait time is needed between IAM changes and policy/ACL additions or changes.
+* Listing users is done by the **versitygw** **admin** tool as opposed to `aws iam list-users`.  With standalone IAM it is the other way round: `aws iam list-users` is a supported action, and the **admin** user commands return `XAdminMethodNotSupported` (HTTP 501) — see [Standalone IAM](./Standalone-IAM).
+* User (IAM) policies are not used.  If, for example, granting an account with **user** permissions access to certain files in a bucket that the user does not own, only the bucket policy or ACLs needs to be changed to allow the user access.  Standalone IAM adds inline identity policies on users and roles, enforced on every request alongside the bucket policy — see [Identity Policies](./IAM-Policies).
+* It is unnecessary to delete user fields such as access keys before deleting the user.  Standalone IAM follows AWS here: `DeleteUser` fails with `DeleteConflict` (HTTP 409) until the user's inline policies and then its access keys have been removed.
+* The addition of the ID and password is required for user creation, and so running the `aws iam create-access-key` command isn't necessary to provide a key ID and password (or secret key) to be able to access buckets with the **aws** **s3** and **s3api** tools.  Also, there are not separate usernames and access key IDs, and only a single username which corresponds to both is used.  Standalone IAM does separate them: `aws iam create-user` creates a user with no credential at all, and `aws iam create-access-key` then mints the `AKIA…` key id and its secret.
+* Since a single username is used, the IAM access key ID change propagation delay isn't a concern, so no wait time is needed between IAM changes and policy/ACL additions or changes.  Standalone IAM has no propagation delay either, for a different reason: the gateway does not cache its lookups and the `--iam-cache-*` options do not apply to it, so creating, deactivating or deleting a key takes effect on the very next S3 request.
 
 ## Policies
 
-* IAM policies are not supported in the gateway.
-* **Condition** property is not supported in the bucket policy document.
-* As of July 3, 2024, policies do not affect **versitygw** **admin** and **root** accounts.
-* In **versitygw** policies, the Principal field must be a comma-separated list of raw usernames.
+* Bucket policies are supported in every configuration — see [Bucket Policies](./Bucket-Policies).
+* Identity (IAM user and role) policies exist **only** with the [standalone IAM service](./Standalone-IAM), as inline policies written with `PutUserPolicy` and `PutRolePolicy`.  The built-in backends have no identity-policy layer at all; with them, access is decided by the bucket policy and the ACLs alone.  See [Identity Policies](./IAM-Policies).
+* There are no managed policies, groups, permissions boundaries or policy versions in any configuration — inline policies only.
+* The **Condition** property **is** supported, in both bucket policies and identity policies, with one shared evaluation engine.  The available condition keys and the write-time validation differ between the two — see [Policy Conditions](./Policy-Conditions).
+* Policies do not affect the **root** account or accounts holding the **admin** role: both bypass policy and ACL evaluation entirely.  Two things are not bypassed — `--readonly` blocks write operations for everyone, root and admin included, and it is checked _before_ the bypass; and object locks still apply.
+* Bucket-policy **Principal** values are not AWS IAM ARNs with the built-in backends: they are the user account names, which are also the access key IDs.  An ARN there is matched literally against an access key, so `PutBucketPolicy` rejects it with `MalformedPolicy`.  With the standalone IAM service a principal *is* a real ARN, as in AWS, with three differences: every ARN is scoped to the single fixed account `000000000000`, no wildcard may appear inside an ARN, and the account root ARN or the bare account id delegates to the account under `Allow` rather than granting anything.  The accepted and rejected forms are tabulated in [Bucket Policies](./Bucket-Policies).  Identity-policy `Resource` values and trust-policy `Principal` values are always real ARNs.
 * There are 2 main supported structures for **Principal**:
-```json
-"Principal": "<user1_access_key_id, user2_access_key_id...>"
-```
-or
-```json
-"Principal": {
-  "AWS": "user1_access_key_id, user2_access_key_id...>"
-}
-```
-* A format similar to the following isn't necessary for **Principal**:
 
+```json
+"Principal": "user1_access_key_id"
 ```
+
+or
+
+```json
 "Principal": {
-  "AWS": "arn:aws:iam::<AWS account ID>:user/<username>"
+  "AWS": "user1_access_key_id"
 }
 ```
+
+Either form also accepts an array of identifiers, and under standalone IAM each entry is a principal ARN rather than an access key id.  Each entry is one whole principal: a single string holding several comma-separated ids is treated as one literal identifier and matches nobody.
+
+## IAM and STS
+
+The [standalone IAM service](./Standalone-IAM) serves the AWS IAM Query API (`Version=2010-05-08`) and two STS actions (`Version=2011-06-15`) from its own endpoint, so ordinary `aws iam` and `aws sts` clients work against it. It implements a deliberate subset covering users, access keys, inline user and role policies, roles and their trust policies, entity tags, and OpenID Connect providers. See [IAM API Reference](./IAM-API) and [STS & Web Identity](./STS-Web-Identity).
+
+Where it diverges from AWS IAM:
+
+| Area | AWS | versitygw standalone IAM |
+|---|---|---|
+| Accounts | many, each with its own 12-digit account id | exactly one, always `000000000000`; every ARN is scoped to it, `aws:PrincipalAccount` is always that value, and cross-account and organization keys such as `aws:PrincipalOrgID` are never populated |
+| STS | the `AssumeRole`, `GetSessionToken` and `GetFederationToken` family | only `AssumeRoleWithWebIdentity` and `GetCallerIdentity` |
+| Session tags | `Tags` / `TransitiveTagKeys` on the AssumeRole family | none; for a session, `aws:PrincipalTag/*` resolves to the assumed role's own tags |
+
+Not implemented at all: managed policies, groups, permissions boundaries, service-linked roles, login profiles and MFA devices (so `aws:MultiFactorAuthPresent` and `aws:MultiFactorAuthAge` are never populated), and policy simulation — the full list is in [IAM API Reference](./IAM-API).
+
+An unimplemented IAM action returns `InvalidAction`; an unimplemented STS action usually fails one step earlier, at signature verification, with `SignatureDoesNotMatch` / _"Credential should be scoped to correct service: 'iam'."_ — see [IAM API Reference](./IAM-API).
 
 ## ACLs
 
@@ -134,3 +155,9 @@ aws --endpoint-url <gateway_endpoint_url> s3api put-bucket-acl --bucket <bucket_
 ## Bucket Locations
 
 In S3, individual buckets can have locations different from the default, depending on what location the user specifies when creating the bucket.  In versitygw, buckets all automatically possess the location specified with the `--region` parameter on **versitygw** startup.  The default is `us-east-1`.  Any startup with a different `--region` specified automatically changes the returned **versitygw** bucket locations to that region.
+
+## See Also
+
+* [Standalone IAM Service](./Standalone-IAM)
+* [IAM API Reference](./IAM-API)
+* [Incompatibilities with AWS S3](./Incompatibilities-With-AWS-S3)

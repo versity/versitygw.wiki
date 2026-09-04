@@ -36,6 +36,9 @@ The Versity Gateway serves as a bridge between S3 clients and general storage sy
 
 * Versity invites the community to contribute to the Versity Gateway's development, growth, and enhancement
 
+### Identity and Access Management
+The gateway can authenticate and authorize against several IAM backends. The [Standalone IAM Service](./Standalone-IAM) is a separate `versitygw iam` process serving an AWS-compatible IAM and STS API, an alternative to the built-in account directories described in [Multi Tenant/IAM](./Multi-Tenant). It can host the WebGUI itself, for deployments with no S3 gateway.
+
 ### WebGUI
 Get more details on the new WebGUI preview feature here: [WebGUI](./WebGUI)
 

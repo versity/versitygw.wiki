@@ -4,6 +4,17 @@ The Admin APIs use XML encoding for all request and response bodies. This XML-ba
 
 Error responses follow a structure similar to AWS S3 errors, with error codes prefixed by `XAdmin` to distinguish them as admin-specific errors. This convention aids in differentiating standard AWS errors from `VersityGW` admin-specific issues. For detailed information on the error structure, refer to the [AWS S3 Error Responses documentation](https://docs.aws.amazon.com/AmazonS3/latest/API/ErrorResponses.html).
 
+Under the [Standalone IAM Service](./Standalone-IAM) — a gateway started with `--iam-standalone-endpoint` — most of this page does not apply:
+
+| Endpoint | Under standalone IAM |
+|---|---|
+| Create user, Update User, Delete User, List Users | `XAdminMethodNotSupported`, HTTP 501, "The method is not supported in single root user mode." Manage users with the standard `aws iam` client against the IAM service instead ([IAM API Reference](./IAM-API)) |
+| Change Bucket Owner | Same 501: ownership is fixed to the gateway root account, so there is no other account to hand a bucket to |
+| Create Bucket | Works, but `x-vgw-owner` is ignored and the bucket is owned by root. The `versitygw admin create-bucket` CLI still requires `--owner`, and the value has no effect |
+| List Buckets and Owners | Works; every bucket reports the gateway root account's access key as its `Owner` |
+
+The admin API requires the `admin` account role, which the standalone backend never returns — it resolves every identity to a plain `user` — so the gateway's own root credentials are the only ones that can reach it.
+
 ## Create user
 
 The endpoint allows to create a new IAM user account.
@@ -548,7 +559,7 @@ func parseApiError(body []byte) error {
 
 ## Change Bucket Owner
 
-The endpoint allows to change a bucket owner.
+The endpoint allows to change a bucket owner. Not supported under the [Standalone IAM Service](./Standalone-IAM) — it returns `XAdminMethodNotSupported`, HTTP 501.
 
 _Note: When changing bucket owner, for security purposes the previous bucket ACL and policy are removed and a default ACL is applied with the new ownership information. To retain the policy, get the policy before changing the ownership and then restore the policy after._
 
@@ -790,7 +801,7 @@ func parseApiError(body []byte) error {
 ## Create Bucket
 
 This admin endpoint creates a new S3 bucket on behalf of a specified IAM user.
-It behaves identically to the standard **S3 CreateBucket API**, but the bucket owner is explicitly determined by the `x-vgw-owner` request header, which must contain the access key ID of the intended bucket owner.
+It behaves identically to the standard **S3 CreateBucket API**, but the bucket owner is explicitly determined by the `x-vgw-owner` request header, which must contain the access key ID of the intended bucket owner. Under the [Standalone IAM Service](./Standalone-IAM) the header is ignored and the bucket is owned by root.
 
 ### Request
 
@@ -962,3 +973,11 @@ func parseApiError(body []byte) error {
 	return &apiErr
 }
 ```
+
+---
+
+## See Also
+
+- [Multi Tenant/IAM](./Multi-Tenant)
+- [Standalone IAM Service](./Standalone-IAM)
+- [IAM API Reference](./IAM-API)

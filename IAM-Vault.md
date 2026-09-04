@@ -1,5 +1,10 @@
 ## Hashicorp Vault as an IAM service
 
+> [!IMPORTANT]
+> This page documents the S3 gateway's **built-in** Vault IAM backend, the one configured with the global `--iam-vault-*` flags. The standalone IAM service (`versitygw iam`) can also keep its data in Vault, but that is a different feature: the same flags minus the `iam-` prefix, on the `iam` subcommand, over an incompatible schema. Nothing written by one can be read by the other, and there is no migration path. Note also that three of the gateway's flags spell their suffix with underscores — `--iam-vault-server_cert`, `--iam-vault-client_cert`, `--iam-vault-client_cert_key` — where the `iam` subcommand uses hyphens.
+>
+> Both flag families read the same `VGW_IAM_VAULT_*` environment variables, and `VGW_IAM_DIR` is likewise shared between the gateway's `--iam-dir` and `iam --dir`. Exporting them in a shell that starts both processes silently configures both, pointing two incompatible schemas at one Vault path. For the standalone service's Vault storage see [Setup & Gateway Integration](./Standalone-IAM-Setup).
+
 Vault IAM service stores IAM credentials in kv-v2 engine.
 
 ### Configuration
@@ -98,4 +103,14 @@ Key        Value
 ---        -----
 myadmin    map[access:myadmin groupID:0 role:admin secret:apass userID:0]
 ```
+
+This one-secret-per-account layout, keyed by access key id, is the built-in backend's schema. The standalone IAM service stores a different set of entities under its own secret storage path — never point the two at the same path.
+
+---
+
+## See Also
+
+- [Multi Tenant/IAM](./Multi-Tenant)
+- [Setup & Gateway Integration](./Standalone-IAM-Setup)
+- [Global Options](./Global-Options)
 

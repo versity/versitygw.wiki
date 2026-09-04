@@ -83,11 +83,25 @@ The tests can be run directly if all of the dependencies are available, or can c
 
 ### User tests
 
+This matrix covers the built-in IAM backends only — the `admin`/`userplus`/`user` role model that the gateway applies when accounts come from `--iam-dir`, LDAP, Vault, FreeIPA or the S3 IAM backend. The standalone IAM service has no such roles; its identities are covered by the suites below.
+
 | User type | aws | s3cmd | mc |
 |:---------:|:---:|:-----:|:--:|
 | admin | ✅ | ✅ | ⚪ |
 | userplus | ✅ | ✅ | ⚪ |
 | user | ✅ | ✅ | ⚪ |
+
+### IAM tests
+
+Four Go suites cover the standalone IAM service. None is part of `full-flow`, since each needs a process topology of its own; see [Testing](./Testing) for what each test group covers and [Running Test Suite](./Running-Test-Suite) for the scripts that stand the processes up.
+
+| Suite file | Test group | Scope |
+|---|---|---|
+| `iam_access_control.go` | `iam` | Identity-policy and role trust-policy evaluation against the IAM service's own API |
+| `s3_iam_access_control.go`, `s3_iam_principals.go` | `s3-iam` | The S3 data plane under standalone IAM: identity and bucket policies, condition keys, credential state, access key last-used recording, and every accepted and rejected bucket-policy `Principal` form — see [Bucket Policies](./Bucket-Policies) |
+| `s3_iam_session_access_control.go` | `s3-iam-session` | The same ground for assumed-role session credentials, session principals included |
+
+The whole `s3-iam-session` group skips itself outside GitHub Actions (see [Running Test Suite](./Running-Test-Suite)); the tests that need a real token are `S3IAMSession_AssumeRoleWithWebIdentity_github_oidc_live`, the only one performing real RS256 signature verification against a live JWKS, and the two role last-used tests, `S3IAMSession_GetRole_role_last_used_recorded` (IAM/STS plane) and `S3IAMSession_role_last_used_records_s3` (S3 plane).
 
 ### s3 api ops not expected to be used by gateway
 (open an issue to request functionality)
@@ -140,3 +154,9 @@ The tests can be run directly if all of the dependencies are available, or can c
 
 ## Test failure notes
 The s3cmd generate presign URL does not appear to provide all required request headers, see [#478](https://github.com/versity/versitygw/issues/478).
+
+## See Also
+
+- [Testing](./Testing)
+- [Running Test Suite](./Running-Test-Suite)
+- [Standalone IAM](./Standalone-IAM)

@@ -22,7 +22,7 @@ NAME:
    versitygw test bench - Runs download/upload performance test on the gateway
 
 USAGE:
-   versitygw test bench [command options] [arguments...]
+   versitygw test bench [command options]
 
 DESCRIPTION:
    Uploads/downloads some number(specified by flags) of files with some capacity(bytes).
@@ -37,10 +37,77 @@ OPTIONS:
    --bucket value       Destination bucket name to read/write data
    --partSize value     Upload/download size per thread (default: 67108864)
    --concurrency value  Upload/download threads per object (default: 1)
-   --pathStyle          Use Pathstyle bucket addressing (default: false)
    --checksumDis        Disable server checksum (default: false)
    --help, -h           show help
 ```
+
+# IAM
+
+The IAM test groups need more than one endpoint, so the repository ships two runner scripts in the top level directory that bring up the processes, run the right groups against them, and clean up afterwards.
+
+Both scripts run `./versitygw` from the repository root, so build the binary first. `runiamtests.sh` additionally sets `GOCOVERDIR`, which only produces coverage data from a `make testbin` binary — that target is `go build -cover -race`, and a binary from a plain `make` runs the tests but leaves the coverage directories empty.
+
+## runiamtests.sh
+
+Exercises the standalone IAM API — the `iam` test group — against all three of its transports and storage backends in sequence. This is what the `functional-iam.yml` workflow runs.
+
+```
+make testbin
+VAULT_ADDR=http://127.0.0.1:8200 VAULT_TOKEN=<provisioning-token> ./runiamtests.sh
+```
+
+The script needs `curl`, `jq` and `openssl` on `PATH` and refuses to start without them. It then runs three phases:
+
+| Phase | Port | Storage | Coverage dir |
+|---|---|---|---|
+| HTTP | `:7075` | `--dir /tmp/iam` | `/tmp/iam.covdata` |
+| HTTPS | `:7076` | `--dir /tmp/iam-https`, throwaway one-day self-signed certificate, group re-run with `--allow-insecure` | `/tmp/iam.https.covdata` |
+| Vault | `:7077` | KV v2 mount `kv`, AppRole `iam-api-tests`, `--vault-secret-storage-path iam`, secret ID passed through `VGW_IAM_VAULT_ROLE_SECRET` | `/tmp/iam.vault.covdata` |
+
+`/tmp/iam` and `/tmp/iam-https` are removed and recreated on every run, so each phase starts from an empty account store. Read a phase's coverage with `go tool covdata percent -i=<dir>`.
+
+Two things about the Vault phase:
+
+- `VAULT_ADDR` defaults to `http://127.0.0.1:8200`. `VAULT_TOKEN` has no default, and the abort `VAULT_TOKEN must contain a Vault provisioning token` fires only once phase 3 is reached — the HTTP and HTTPS phases run first, so the run looks healthy until it isn't.
+- That token provisions the mount and the AppRole only. The IAM service under test authenticates with the AppRole, never with the provisioning token.
+
+## runoidctests.sh
+
+Runs the one group that needs a real, signed OIDC ID token: `s3-iam-session`, which collects every such test whatever endpoint it exercises, the IAM/STS-plane ones included. Every other web-identity test in the suite uses a fabricated token that never reaches real signature verification. The identity provider is GitHub Actions' own OIDC issuer, the one publicly reachable IdP available from inside CI, and minting a token from it requires a job holding `id-token: write` — which is why this script lives behind the `functional-iam-oidc.yml` workflow rather than the general functional suite.
+
+```
+make testbin
+./runoidctests.sh
+```
+
+The script stands up the two-process topology itself: a standalone IAM service on `:7078` over `--dir /tmp/iam-oidc` with a private mTLS endpoint on `127.0.0.1:7079`, and a posix gateway on `:7077` over `/tmp/s3iam-oidc-gw` wired to that private endpoint with `--iam-standalone-endpoint` and the matching client-certificate and server-CA flags. Certificates come from `./genmtlscerts.sh /tmp/s3iam-oidc-certs 127.0.0.1`; see [Standalone IAM Setup](./Standalone-IAM-Setup) for the flag list and what that material contains. The tests then run as:
+
+```
+./versitygw test -a user -s pass -e http://127.0.0.1:7077 --iam-endpoint http://127.0.0.1:7078 s3-iam-session
+```
+
+Outside a GitHub Actions job, `ACTIONS_ID_TOKEN_REQUEST_URL` and `ACTIONS_ID_TOKEN_REQUEST_TOKEN` are simply not present, and every affected test skips itself with:
+
+```
+ACTIONS_ID_TOKEN_REQUEST_URL/ACTIONS_ID_TOKEN_REQUEST_TOKEN not set (expected outside a GitHub Actions job with id-token: write permission)
+```
+
+Running the script locally is therefore harmless but proves little: the processes come up and the group reports skips rather than passes.
+
+## The gateway plus IAM stage in runtests.sh
+
+The `s3-iam` group is run by neither script above — it is the last stage of `./runtests.sh`, which the `functional` workflow executes. That stage is the only one that runs two `versitygw` processes at once: an IAM service on `:7080` with a private mTLS endpoint on `127.0.0.1:7081` using the same `genmtlscerts.sh` material, and a posix gateway on `:7082` pointed at it. `runtests.sh` and the Windows runner `runtests.ps1` also run the `gw-iam` group against the plain HTTP and HTTPS gateways they start earlier.
+
+## Running a group by hand
+
+Any group can be run against services you started yourself. For the standalone IAM API:
+
+```
+./versitygw --health /healthz -p :7070 -a user -s pass iam --dir /tmp/iamtest
+./versitygw test -a user -s pass -e http://127.0.0.1:7070 iam
+```
+
+See [Testing](./Testing) for the full list of groups and what each one covers.
 
 # Unit
 Invoke unit tests with the following:
@@ -225,3 +292,9 @@ For x86_64 platforms:
 docker-compose -f tests/docker-compose-bats.yml build --build-arg="AWS_CLI=awscli-exe-linux-x86_64.zip" --build-arg="MC_FOLDER=linux-amd64" direct
 docker-compose -f tests/docker-compose-bats.yml up direct
 ```
+
+# See Also
+
+- [Testing](./Testing)
+- [Integration Tests](./Integration-Tests)
+- [Standalone IAM Setup](./Standalone-IAM-Setup)

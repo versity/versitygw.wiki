@@ -16,6 +16,7 @@ ROOT_ACCESS_KEY=myaccess ROOT_SECRET_KEY=mysecret ./versitygw --cert $PWD/cert.p
 * [s3cmd](./S3-Client-Configuration#s3cmd)
 * [mc](./S3-Client-Configuration#mc)
 * [Cyberduck](./S3-Client-Configuration#Cyberduck)
+* [Session credentials](./S3-Client-Configuration#session-credentials)
 
 ***
 
@@ -90,3 +91,11 @@ example:<br>
 For http (non SSL) endpoint, use this profile: [S3-(HTTP)](https://profiles.cyberduck.io/S3%20(HTTP).cyberduckprofile)
 
 accept server certificate when asked
+
+***
+
+# Session credentials
+
+The examples above all use a long-lived access key and secret. Credentials from `AssumeRoleWithWebIdentity` on the standalone IAM service — which listens on its own port, separate from the S3 endpoint — are temporary and carry a third component, a session token (`AWS_SESSION_TOKEN` for the aws cli and most SDKs, `aws_session_token` in a profile), and they authenticate only against a gateway started with `--iam-standalone-endpoint`. Clients that offer only an access key and a secret field, including some GUI browsers, cannot use session credentials at all — use a long-lived IAM access key with those.
+
+See [STS & Web Identity](./STS-Web-Identity) for how to obtain session credentials, and [IAM API Reference](./IAM-API) for pointing `aws iam` and `aws sts` at the IAM service's own endpoint.

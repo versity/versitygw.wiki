@@ -79,7 +79,9 @@ Any write to ACL, policy, or CORS is silently discarded, meaning these gateway-m
 The meta bucket is hidden from `ListBuckets` responses and all direct user operations targeting it are blocked with an access-denied error. This prevents clients from inadvertently reading or modifying the internal metadata objects.
 
 # IAM Compatibility Notes
-The internal versitygw IAM service is unrelated to the backend storage. All frontend accounts are still functional based on the [configured IAM service](https://github.com/versity/versitygw/wiki/Multi-Tenant). Multi-user is still functional with the s3 backend service, but all access to the backend is done solely with the configured single backend access account.
+The internal versitygw IAM service is unrelated to the backend storage. All frontend accounts are still functional based on the [configured IAM service](./Multi-Tenant). Multi-user is still functional with the s3 backend service, but all access to the backend is done solely with the configured single backend access account.
+
+The [Standalone IAM Service](./Standalone-IAM) also works with this backend. Note that under it every bucket is owned by the root account and bucket ownership cannot be reassigned — access is decided by identity and bucket policy instead.
 
 # Use Cases
 * The original use case was for a performance comparison of direct S3 access vs through the gateway with a client side benchmark utility.

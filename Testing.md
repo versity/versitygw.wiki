@@ -43,24 +43,65 @@ DESCRIPTION:
 
 COMMANDS:
    full-flow                                                                 Tests the full flow of gateway.
+   website-hosting                                                           Tests static website hosting endpoint.
+   posix                                                                     Tests posix specific features
+   scoutfs                                                                   Tests scoutfs full flow
+   gw-iam                                                                    Tests gateway IAM service integration
+   iam                                                                       Tests standalone IAM API integration
+   access-control                                                            Tests gateway access control with bucket ACLs and Policies
+   s3-iam                                                                    Tests s3 gateway access control backed by the standalone IAM service
+   s3-iam-session                                                            Tests s3 gateway access control for assumed-role session credentials
+   noacl                                                                     Tests gateway in ACL-disabled mode
+   data-integrity-etag                                                       Tests checksum-derived ETag behavior
+   bench                                                                     Runs download/upload performance test on the gateway
+   throughput                                                                Runs throughput performance test on the gateway
 
 <full test case listing output here>
 
    help, h                                                                   Shows a list of commands or help for one command
 
 OPTIONS:
-   --access value, -a value    aws user access key [$AWS_ACCESS_KEY_ID, $AWS_ACCESS_KEY]
-   --secret value, -s value    aws user secret access key [$AWS_SECRET_ACCESS_KEY, $AWS_SECRET_KEY]
-   --endpoint value, -e value  s3 server endpoint
-   --host-style                Use host-style bucket addressing (default: false)
-   --debug, -d                 enable debug mode (default: false)
-   --allow-insecure, --ai      skip tls verification (default: false)
-   --help, -h                  show help
+   --access value, -a value          aws user access key [$AWS_ACCESS_KEY_ID, $AWS_ACCESS_KEY]
+   --secret value, -s value          aws user secret access key [$AWS_SECRET_ACCESS_KEY, $AWS_SECRET_KEY]
+   --endpoint value, -e value        s3 server endpoint
+   --iam-endpoint value, --ie value  standalone IAM/STS service endpoint, when it is a separate process from the s3 endpoint (defaults to --endpoint)
+   --host-style                      Use host-style bucket addressing (default: false)
+   --debug, -d                       enable debug mode (default: false)
+   --allow-insecure, --ai            skip tls verification (default: false)
+   --help, -h                        show help
 ```
 
 The `full-flow` runs all of the tests against the specified endpoint. If only one test case is desired, then the test name can be substituted in for full-flow.
 
 Most of these test cases are regression tests that are added as issues are fixed. This ensures the fix was completed, and doesn't get re-introduced with any future changes. The `full-flow` is run automatically on pull requests in the `functional` workflow.
+
+## IAM test suites
+
+> [!WARNING]
+> **`versitygw test … iam` changed meaning.** It now runs the standalone IAM API suite; the gateway IAM tests that used to run under that name moved to `gw-iam`. Both names are valid commands, so a stale CI invocation of `iam` will not error — it will silently run a different suite against a service that may not be an IAM service. Update any pipeline that ran `versitygw test … iam` before upgrading.
+
+Five test groups relate to IAM. The three that exercise the standalone IAM service are outside `full-flow`, since each needs its own process topology, and are run by dedicated scripts and workflows.
+
+| Command | Endpoint it is pointed at | What it covers | In `full-flow`? |
+|---|---|---|---|
+| `gw-iam` | An S3 gateway using a built-in IAM backend | Legacy gateway IAM: `user`/`userplus`/`admin` role checks, `ChangeBucketOwner`, per-user bucket listing | yes |
+| `access-control` | An S3 gateway | Bucket ACLs and bucket policies, independent of the standalone IAM service | yes |
+| `iam` | A `versitygw iam` service (its public IAM/STS API) | The IAM API itself: SigV4 header and query auth, every user/access key/role/policy/OIDC action, policy evaluation | no |
+| `s3-iam` | An S3 gateway started with `--iam-standalone-endpoint`, plus `--iam-endpoint` for the IAM service | The S3 data plane under standalone IAM: identity and bucket policies combined, governance-retention bypass, `DeleteObjects` per-key authorization, condition keys, bucket-policy principals | no |
+| `s3-iam-session` | The same two-process topology | The same ground for assumed-role session credentials: role and session policies, session principals, presigned URLs, deleted roles; skips itself without real OIDC tokens | no |
+
+Because `s3-iam` and `s3-iam-session` create the users, roles and policies they then exercise, they need to reach the IAM service's control-plane API as well as the S3 endpoint. That is what `--iam-endpoint` is for:
+
+```
+./versitygw test -a user -s pass -e http://127.0.0.1:7082 --iam-endpoint http://127.0.0.1:7080 s3-iam
+```
+
+Two GitHub Actions workflows cover these suites in CI:
+
+- `functional-iam.yml` (job `RunIAMTests`) runs `./runiamtests.sh` on every pull request. It brings up a `hashicorp/vault` service container so the standalone IAM API is exercised over HTTP, over HTTPS, and against the Vault storage backend.
+- `functional-iam-oidc.yml` (job `RunIAMGitHubOIDCTest`) runs `./runoidctests.sh` on pull requests and on pushes to main. It requests the `id-token: write` permission so the web-identity tests can mint a real, signed OIDC token from GitHub's own issuer; fork pull requests get read-only and the tests skip themselves (see [STS Web Identity](./STS-Web-Identity)).
+
+See [Running Test Suite](./Running-Test-Suite) for how to run both scripts locally, and [Integration Tests](./Integration-Tests) for what the individual IAM access-control suites assert.
 
 ## System
 The system tests use a bash unit test framework called [bats](https://github.com/bats-core/bats-core). This allows running cli commands in a way that is easy for automated testing to run setup/test/teardown with common testing output.
@@ -80,3 +121,9 @@ The tests automatically run on all pull requests using GitHub Actions. You can v
 No pull request will be merged without all tests passing. There can be false positives within tests at times, and GitHub has buttons that can re-trigger the failed jobs if they need to be re-run. This is typically handled by the reviewer or maintainer.
 
 Typically code reviewers will want tests passing before taking time to review the code. This is because failing test cases likely indicate there are problems that need to be resolved with the change before any review can to be started. It is fine to add comments asking for help if the failing test cases are not clear or need to be changed due to incorrect test assumptions.
+
+## See Also
+
+- [Running Test Suite](./Running-Test-Suite)
+- [Integration Tests](./Integration-Tests)
+- [Standalone IAM](./Standalone-IAM)

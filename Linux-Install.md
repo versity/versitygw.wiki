@@ -20,7 +20,7 @@ You can find the architecture of your linux system with the `uname -m` command. 
 * Extract files from tar with `tar -xzf versitygw_*.tar.gz`
 
 # Configuring the service
-The package installations will install the versitygw binary as well as the systemd service files and example configuration file. The configuration files go below the directory `/etc/versitygw.d`. The packages install an example config `/etc/versitygw.d/example.conf`.
+The package installations will install the versitygw binary as well as the systemd service files and example configuration files. The configuration files go below the directory `/etc/versitygw.d`. The packages install two example configs: `/etc/versitygw.d/example.conf` for an S3 gateway service, and `/etc/versitygw.d/example-iam.conf` for the standalone IAM service (`VGW_BACKEND=iam`).
 
 Copy the example config file to `/etc/versitygw.d/` naming it to a unique service name. For example, if the service name is "mygateway", then the file should be named `/etc/versitygw.d/mygateway.conf`. Edit the config file based on desired options for the gateway service. The systemd template file `/lib/systemd/system/versitygw@.service` will automatically load the configuration file for the service by name.  Replace the references to "mygateway" below with the appropriate name for the gateway based on the config file name you chose above.
 
@@ -51,6 +51,15 @@ VGW_BACKEND_ARG=<gateway_root_path>
 ROOT_ACCESS_KEY_ID=<access_key>
 ROOT_SECRET_ACCESS_KEY=<secret_key>
 ```
+
+The same `versitygw@<name>` template also runs the standalone IAM service; start from `/etc/versitygw.d/example-iam.conf`. A minimal IAM config is:
+```
+VGW_BACKEND=iam
+VGW_IAM_DIR=<iam_state_dir>
+ROOT_ACCESS_KEY_ID=<access_key>
+ROOT_SECRET_ACCESS_KEY=<secret_key>
+```
+There is no `VGW_BACKEND_ARG` — the `iam` backend takes no positional argument. Create `VGW_IAM_DIR` before the first start; the service will not create it. An IAM service and a gateway on the same host must not share a port, and both default `VGW_PORT` to `:7070`. See [Standalone-IAM-Setup](./Standalone-IAM-Setup) for the full option reference.
 
 # Shell Auto-Completion
 
