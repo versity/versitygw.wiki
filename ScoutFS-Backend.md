@@ -112,9 +112,34 @@ Versioning support requires supplying a top level directory separate from the sc
 The default permissions mode when creating new directories is 0755. Use `--dir-perms` option to set a different mode for any new directory that the gateway creates. This applies to buckets created through the gateway as well as any parent directories automatically created with object uploads.
 ***
 ```
+   --file-perms value      default file permissions for new objects (default: 0644) [$VGW_FILE_PERMS]
+```
+`--file-perms` sets the mode of newly created object and multipart-part files.
+The value must be between `0000` and `0777`; the default is `0644`. The mode
+is applied explicitly rather than reduced by the process umask. Existing
+files are unchanged, and `--dir-perms` separately controls new directories.
+***
+```
    --disable-noarchive  disable setting noarchive for multipart part uploads (default: false) [$VGW_DISABLE_NOARCHIVE]
 ```
 The default behavior of the gateway is to automatically set the noarchive flag on the multipart upload parts while the multipart upload is in progress. This is to prevent the parts from being archived since they are temporary and will be deleted after the multipart upload is completed or aborted. The `--disable-noarchive` option can be set to true to disable this behavior.
+***
+```
+   --object-lock-mode value  lock mode for conditional object publishes: local or none (default: none) [$VGW_OBJECT_LOCK_MODE]
+```
+
+This option controls publish serialization for `PutObject` and
+`CompleteMultipartUpload` requests carrying `If-Match` or `If-None-Match`; it
+is unrelated to S3 Object Lock retention and legal hold.
+
+| Mode | Scope and behavior |
+|---|---|
+| `none` | Default. Conditional object writes are rejected as `NotImplemented`; unconditional writes continue to work. |
+| `local` | Serializes the final condition check and publication within one gateway process. It is not safe for conditional writes across multiple gateway processes sharing the ScoutFS root. |
+
+The ScoutFS backend does not offer the POSIX backend's `flock` or `fcntl`
+shared-lock modes. A deployment with multiple gateway processes therefore
+cannot currently provide atomic conditional writes through this backend.
 ***
 ```
    --concurrency value     maximum concurrent actions allowed (default: 5000) [$VGW_POSIX_CONCURRENCY]
@@ -122,6 +147,48 @@ The default behavior of the gateway is to automatically set the noarchive flag o
 The `--concurrency` option limits the maximum number of concurrent filesystem operations the ScoutFS backend will perform simultaneously. The default of 5000 is suitable for most deployments. Lowering this value can reduce contention on heavily loaded systems, while raising it may improve throughput on high-core-count systems with fast storage.
 
 ***
+```
+   --default-etag value    default ETag for objects without stored ETag metadata [$VGW_DEFAULT_ETAG]
+```
+
+Files created directly in ScoutFS do not have versitygw's stored ETag
+attribute. `--default-etag` supplies a constant fallback for those files in
+GET, HEAD, listing, copy, and precondition processing. When unset, their ETag
+is empty.
+
+The value is not calculated from file contents and is identical for every
+metadata-less file, so it can make cache validation and ETag preconditions
+less precise. Configure the same fallback on every gateway sharing the
+filesystem.
+***
+```
+   --data-integrity-etag   use data-integrity checksum-derived ETags instead of MD5-based ETags (default: false) [$VGW_DATA_INTEGRITY_ETAG]
+```
+
+When enabled, new regular and multipart uploads use quoted,
+algorithm-qualified checksum ETags instead of MD5-based ETags:
+
+| Write | ETag form |
+|---|---|
+| Single PUT | `"ALGORITHM-<base64-checksum>"` |
+| Multipart part | `"CRC64NVME-<base64-part-checksum>"` |
+| Completed multipart, full-object checksum | `"ALGORITHM-<base64-whole-object-checksum>"` |
+| Completed multipart, composite checksum | `"ALGORITHM-<base64-composite-checksum>-<part-count>"` |
+
+The client-selected checksum algorithm is used when available; CRC64NVME is
+computed when needed. Existing objects retain their stored ETags.
+
+This option may improve write performance by removing the separate MD5
+calculation and its per-byte hashing overhead. The benefit depends on the
+workload and checksum path, so benchmark it with representative transfers.
+Enable it only when clients do not require MD5-compatible ETags. Clients that
+assume every ETag is a hexadecimal MD5 digest may be incompatible, and all
+gateway instances sharing the filesystem should use the same setting.
+***
+
+The POSIX-only `--io-buffer-size` and `--enable-odirect` options are not
+available on the ScoutFS subcommand. ScoutFS uses its backend-specific I/O and
+extent-move paths.
 
 # Object name mapping
 The buckets are mapped to top level directories under the gateway root directory. These directories do not have to be created by the gateway. Existing directories within the gateway root will be seen as buckets in the list-buckets API. Any files in the gateway root are ignored, since all objects must be within a bucket in S3.

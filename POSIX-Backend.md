@@ -112,9 +112,29 @@ Versioning support is currently experimental. To enable versioning, supply a top
 The default permissions mode when creating new directories is 0755. Use `--dir-perms` option to set a different mode for any new directory that the gateway creates. This applies to buckets created through the gateway as well as any parent directories automatically created with object uploads.
 ***
 ```
+   --file-perms value      default file permissions for new objects (default: 0644) [$VGW_FILE_PERMS]
+```
+`--file-perms` sets the mode of newly created object and multipart-part files.
+The value must be between `0000` and `0777`; the default is `0644`. The
+gateway applies this mode explicitly after creating the temporary file, so
+the process umask does not reduce it. This option does not chmod existing
+objects and does not change directory modes; use `--dir-perms` for
+directories.
+***
+```
    --concurrency value     maximum concurrent actions allowed (default: 5000) [$VGW_POSIX_CONCURRENCY]
 ```
 The `--concurrency` option limits the maximum number of concurrent filesystem operations the POSIX backend will perform simultaneously. The default of 5000 is suitable for most deployments. Lowering this value can reduce contention on heavily loaded systems or filesystems with limited parallelism. Raising it may improve throughput on high-core-count systems with fast storage.
+***
+```
+   --io-buffer-size value  buffer size in bytes used by POSIX put/get/part read and write paths (default: 1048576) [$VGW_POSIX_IO_BUFFER_SIZE]
+```
+`--io-buffer-size` controls buffers used by buffered copy and range-read
+paths. The default is 1 MiB (`1048576` bytes); a value less than or equal to
+zero also selects that default. Larger buffers can reduce copy overhead for
+large sequential transfers, but increase memory held by concurrently active
+I/O paths. Benchmark against the target filesystem rather than assuming a
+larger value is faster.
 ***
 ```
    --sidecar value         use provided sidecar directory to store metadata [$VGW_META_SIDECAR]
@@ -131,6 +151,95 @@ The `--disableotmp` option disables use of the Linux `O_TMPFILE` flag when creat
    --disable-copy-file-range   explicitly copy multipart upload parts instead of using copy_file_range (default: false) [$VGW_DISABLE_COPY_FILE_RANGE]
 ```
 The `--disable-copy-file-range` option disables use of the `copy_file_range` system call when assembling multipart uploads. By default, the gateway uses `copy_file_range` to efficiently copy part data into the final object, which can leverage filesystem-level copy-on-write optimizations. However, some NFS servers may hang when `copy_file_range` is used. Use this option if you experience hangs or errors during multipart upload completion on NFS or other network filesystems. When disabled, the gateway falls back to a standard userspace data copy. See [MultiPart Optimizations](./MultiPart-Optimizations) for details.
+***
+```
+   --object-lock-mode value        lock mode for conditional object publishes: flock, fcntl, local, or none (default: flock) [$VGW_OBJECT_LOCK_MODE]
+   --disable-object-lock-file      deprecated alias for --object-lock-mode=local [$VGW_DISABLE_OBJECT_LOCK_FILE]
+```
+
+This is **publish locking for conditional writes**, not S3 Object Lock
+retention or legal hold. For `PutObject` and `CompleteMultipartUpload` requests
+carrying `If-Match` or `If-None-Match`, the backend must serialize the final
+condition check and publication for each key:
+
+| Mode | Scope and behavior |
+|---|---|
+| `flock` | Default. Uses an advisory `flock` lock on Unix and `LockFileEx` on Windows. Can coordinate gateway processes only when the shared filesystem implements coherent locks across every client. |
+| `fcntl` | Uses POSIX record locking. Not supported on Windows. Can coordinate processes only when the filesystem and mount options provide coherent cross-node `fcntl` locks. |
+| `local` | Uses only an in-process striped lock. Safe for one gateway process, but cannot make conditional writes atomic across multiple gateway processes sharing the root. |
+| `none` | Rejects conditional object writes as `NotImplemented`; unconditional writes continue to work. |
+
+Shared modes create persistent, empty lock files below
+`<gateway-root>/.vgwlocks/`, sharded by bucket and object key. Startup verifies
+that the selected primitive can acquire a lock locally, but cannot prove that
+a network filesystem coordinates it correctly across nodes. Verify the
+filesystem's locking guarantees before running multiple gateways.
+
+`--disable-object-lock-file` is retained for compatibility and selects
+`local`. Do not use it in new configurations. Combining it with an explicit
+mode other than `local` is a startup error.
+***
+```
+   --enable-odirect        enable best-effort O_DIRECT for object data reads/writes (default: false) [$VGW_ENABLE_O_DIRECT]
+```
+
+On Linux, `--enable-odirect` asks the POSIX backend to bypass the page cache
+for `PutObject`, `UploadPart`, and `GetObject` data files. It is best-effort:
+if the filesystem rejects `O_DIRECT`, or a runtime read/write does not meet
+the filesystem's alignment requirements, the operation reopens the file for
+buffered I/O and continues. A warning is logged once per affected operation
+type.
+
+Internal file-to-file work such as multipart assembly, copy, restore, and
+version snapshots remains buffered. Non-Linux builds do not perform direct
+I/O. Direct I/O can reduce page-cache pollution for large streaming
+workloads, but can also reduce performance; test it with the actual kernel,
+filesystem, mount options, and transfer sizes.
+***
+```
+   --default-etag value    default ETag for objects without stored ETag metadata [$VGW_DEFAULT_ETAG]
+```
+
+Files placed directly in the transparent filesystem namespace do not have the
+ETag metadata that versitygw stores during an upload. `--default-etag`
+supplies a constant fallback for those files in GET, HEAD, listing, copy, and
+precondition processing. When unset, their ETag is empty.
+
+The gateway does not calculate or persist this value from file contents, and
+the same configured value is returned for every metadata-less file. It can
+therefore make cache validation and ETag preconditions less precise. Use it
+only when clients require a non-empty ETag for files created outside the
+gateway, and configure the same value on every gateway serving the root.
+***
+```
+   --data-integrity-etag   use data-integrity checksum-derived ETags instead of MD5-based ETags (default: false) [$VGW_DATA_INTEGRITY_ETAG]
+```
+
+By default, regular uploads use an MD5 ETag and completed multipart uploads
+use the conventional MD5-of-part-ETags form. With `--data-integrity-etag`,
+new writes use quoted, algorithm-qualified checksum ETags:
+
+| Write | ETag form |
+|---|---|
+| Single PUT | `"ALGORITHM-<base64-checksum>"` |
+| Multipart part | `"CRC64NVME-<base64-part-checksum>"` |
+| Completed multipart, full-object checksum | `"ALGORITHM-<base64-whole-object-checksum>"` |
+| Completed multipart, composite checksum | `"ALGORITHM-<base64-composite-checksum>-<part-count>"` |
+
+The client-selected checksum algorithm is used when available; otherwise the
+gateway computes CRC64NVME. This changes ETag identity, not the object's data
+or checksum response fields. Existing objects keep their stored ETags, so
+enabling or disabling the option does not rewrite them.
+
+This option may improve write performance by removing the separate MD5
+calculation and its per-byte hashing overhead. The benefit depends on the
+workload and checksum path, so benchmark it with representative transfers.
+Enable it only when clients do not require MD5-compatible ETags.
+
+These ETags are deliberately not MD5 digests. Clients that parse ETags as
+hexadecimal MD5 values, deduplicate by MD5, or construct multipart ETags
+themselves may be incompatible. Configure the option consistently across all
+gateway instances sharing a backend.
 ***
 
 # Object name mapping
