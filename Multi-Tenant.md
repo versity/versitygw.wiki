@@ -130,7 +130,7 @@ The debug log mode for IAM can be enabled with:
 
 `--iam-debug` prints nothing unless `--log-level` is `debug` or `unsafe`, and it instruments only the LDAP and S3 IAM backends — internal, Vault, FreeIPA and standalone emit none. See [Debugging](./Debugging).
 
-# User Management
+## User Management
 
 This section covers the built-in IAM backends. Under the [standalone IAM service](./Standalone-IAM) all four `versitygw admin` user commands return `XAdminMethodNotSupported` (HTTP 501); manage identities with `aws iam` against the IAM service instead — see [IAM API Reference](./IAM-API).
 
@@ -193,7 +193,7 @@ example:
 versitygw admin --access myaccess --secret mysecret --endpoint-url http://127.0.0.1:7070 delete-user --access myuser
 ```
 
-# Bucket Management
+## Bucket Management
 
 This section covers the built-in IAM backends. Under the [standalone IAM service](./Standalone-IAM) every bucket is owned by root and ownership cannot be reassigned — `change-bucket-owner` returns `XAdminMethodNotSupported` (HTTP 501), the admin `create-bucket` endpoint ignores `x-vgw-owner` (the CLI still requires `--owner`, with no effect), and who may create a bucket or see the bucket list is decided by `s3:CreateBucket` and `s3:ListAllMyBuckets` in the caller's identity policy.
 
@@ -246,7 +246,7 @@ bbucket  myadmin
 cbucket  myuser
 ```
 
-# ACLs
+## ACLs
 
 > [!NOTE]
 > ACLs are still enforced under the [standalone IAM service](./Standalone-IAM), with two differences: a newly created bucket carries no grants, so an ordinary user reaches nothing through the ACL until root grants it something — or until its own identity policy allows the request, which is independently sufficient; and a grantee is an **access key id**, not a user name, so rotating a key orphans every grant that named it. Bucket policy principals are no longer written the same way — they are principal ARNs, see [Bucket Policies](./Bucket-Policies).
@@ -260,7 +260,7 @@ The gateway currently only supports the following bucket level ACLs defined with
 | public-read-write | Allows anyone to read or write to the bucket using either AWS or other tools (e.g. CURL, HTTP GET/POST) | Allows non-owner users to read from or write to the bucket, unless forbidden by a policy "Deny" |
 | authenticated-read | Allows anyone to read from the bucket with an AWS account | not supported |
 
-# Policies
+## Policies
 
 This describes **bucket policies** under the built-in IAM backends. The [standalone IAM service](./Standalone-IAM) has no `admin` or `userplus` accounts, and evaluates inline **identity policies** alongside the bucket policy — see [Identity Policies](./IAM-Policies).
 
