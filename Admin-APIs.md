@@ -15,6 +15,19 @@ Under the [Standalone IAM Service](./Standalone-IAM) — a gateway started with 
 
 The admin API requires the `admin` account role, which the standalone backend never returns — it resolves every identity to a plain `user` — so the gateway's own root credentials are the only ones that can reach it.
 
+## Admin access logging
+
+Use `--admin-access-log` or `VGW_ADMIN_ACCESS_LOG` to audit these routes. The
+destination can be an absolute file path, `stdout`, `stderr`, or `-` as an
+alias for stdout. Admin audit logging works both when these routes share the
+S3 listener and when `--admin-port` creates a dedicated listener.
+
+Admin records use a different field layout from S3 access records. They are
+independent of `--access-log` and `--log-webhook-url`, so admin logging can
+remain enabled when S3 records are sent to a webhook. See
+[S3 and Admin Access Logging](./S3-server-access-log) for the field order,
+container examples, and `SIGHUP` file-rotation procedure.
+
 ## Create user
 
 The endpoint allows to create a new IAM user account.

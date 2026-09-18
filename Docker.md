@@ -20,6 +20,13 @@ docker run --rm versity/versitygw:latest --version
 
 The container can also be configured entirely through environment variables (see the [docker-entrypoint.sh](https://github.com/versity/versitygw/blob/main/docker-entrypoint.sh) for details). Set `VGW_BACKEND` to select the backend and provide additional options via env vars corresponding to each CLI flag (e.g. `VGW_IAM_DIR`, `VGW_VERSIONING_DIR`, `VGW_PORT`).
 
+For container-native audit logging, set `VGW_ACCESS_LOG=stdout` and
+`VGW_ADMIN_ACCESS_LOG=stderr`; `-` is also accepted as an alias for stdout.
+Set `VGW_QUIET=true` if the default request summary would duplicate the S3
+audit stream. Let the container runtime rotate standard streams. File logging
+requires a persistent volume and a `SIGHUP` after an external rotator renames
+the active file. See [S3 and Admin Access Logging](./S3-server-access-log).
+
 ### Choosing a command with VGW_BACKEND
 
 `VGW_BACKEND` selects which `versitygw` subcommand the entrypoint runs: `posix`, `scoutfs`, `s3`, `azure`, `plugin` or `iam`. The last one does not run an S3 gateway at all — it runs the [standalone IAM service](./Standalone-IAM), the `versitygw iam` process that serves the AWS-compatible IAM Query API. Any other value, or no value and no arguments, stops the container immediately:

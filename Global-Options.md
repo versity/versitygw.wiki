@@ -31,7 +31,7 @@ The same `--access` and `--secret` options supply the root credentials for the s
    --max-connections value, --mc value     maximum number of concurrent connections s3 api server may serve (default: 250000) [$VGW_MAX_CONNECTIONS]
    --max-requests value, --mr value        maximum number of in-flight requests s3 api server may serve (default: 100000) [$VGW_MAX_REQUESTS]
 ```
-The `--max-connections` option limits the total number of concurrent TCP connections the S3 API server will accept. The `--max-requests` option limits the number of requests actively being processed at any given time. These limits help protect the gateway from being overwhelmed under heavy load. Requests that exceed the max-requests limit will receive a 503 response. The defaults of 250,000 concurrent connections and 100,000 in-flight requests are suitable for most deployments.
+The `--max-connections` option limits the total number of concurrent TCP connections the S3 API server will accept. The `--max-requests` option limits the number of requests actively being processed at any given time. These limits help protect the gateway from being overwhelmed under heavy load. Requests that exceed the max-requests limit will receive a 503 response. Both values must be positive. Setting `--max-requests` higher than `--max-connections` is accepted but prints a warning because connections can be exhausted before request throttling takes effect. The defaults are 250,000 concurrent connections and 100,000 in-flight requests.
 ***
 ```
    --webui value                           enable WebUI server on the specified listen address (e.g. ':7071', '127.0.0.1:7071', 'localhost:7071', '/run/vgw/webui.sock'; supports the same UNIX socket forms as --port; can be specified multiple times for listening on multiple addresses; disabled when omitted) [$VGW_WEBUI_PORT]
@@ -56,7 +56,7 @@ The `--webui-iam-gateways` URLs are never auto-detected because the IAM service 
    --webui-path-prefix value               mount the WebUI under a path prefix (e.g. '/ui'); must be single segment path that starts with '/' [$VGW_WEBUI_PATH_PREFIX]
    --webui-s3-prefix value                 mount the WebUI on the S3 port at the given path prefix (e.g. '/ui'); must start with '/', must not be '/', and must not end with '/' [$VGW_WEBUI_S3_PREFIX]
 ```
-The `--webui-path-prefix` option mounts the WebUI under a specified path prefix on the WebUI port, useful when the WebUI is served behind a reverse proxy that expects a path prefix. The `--webui-s3-prefix` option additionally serves the WebUI directly on the S3 port at the given path prefix, which allows accessing the WebUI without a separate WebUI port.
+The `--webui-path-prefix` option mounts the WebUI under a specified path prefix on the dedicated WebUI port, useful when the WebUI is served behind a reverse proxy that expects a path prefix. The `--webui-s3-prefix` option also mounts the WebUI directly on every S3 listener and does not require a separate `--webui` listener; both listener forms may be enabled together. WebUI routes are registered before S3 routes, so a prefix such as `/ui` masks an S3 bucket named `ui`.
 ***
 ```
    --website value                         enable static website hosting endpoint on the specified listen address (e.g. ':8080'; same forms as --port; can be specified multiple times; requires --website-domain) [$VGW_WEBSITE_PORT]
@@ -93,14 +93,15 @@ The `cert` and `key` values are optional. When not specified, the server will no
    --admin-cert value                      TLS cert file for admin server [$VGW_ADMIN_CERT]
    --admin-cert-key value                  TLS key file for admin server [$VGW_ADMIN_CERT_KEY]
 ```
-The admin server endpoint can optionally be set to listen on a different interface, port, or UNIX socket than the S3 service. This allows for better control of firewall restrictions to the admin endpoint. The option supports the same address forms as `--port` and can be specified multiple times to listen on multiple addresses. The certs for this can be different certs than specified for the S3 service.
-The default when these are not specified is to have the admin server listen on the same endpoint as the S3 service. 
+The admin server endpoint can optionally be set to listen on a different interface, port, or UNIX socket than the S3 service. This allows for better control of firewall restrictions to the admin endpoint. The option supports the same address forms as `--port` and can be specified multiple times to listen on multiple addresses.
+
+When `--admin-port` is omitted, admin routes share the S3 listeners and use the S3 `--cert` and `--key`. When `--admin-port` is set, it creates an independent server: `--admin-cert` and `--admin-cert-key` do **not** inherit the S3 certificate. If the admin certificate pair is omitted, that dedicated listener serves plaintext HTTP and must be protected by network policy or a TLS-terminating proxy. Both admin certificate options must be provided together.
 ***
 ```
    --admin-max-connections value, --amc value  maximum number of concurrent connections s3 admin server may handle (default: 250000) [$VGW_ADMIN_MAX_CONNECTIONS]
    --admin-max-requests value, --amr value     maximum number of in-flight requests s3 admin server may handle (default: 100000) [$VGW_ADMIN_MAX_REQUESTS]
 ```
-These options apply the same connection and in-flight request limits as `--max-connections` and `--max-requests`, but specifically for the admin API server. They allow independent tuning of the admin server's concurrency limits separate from the S3 API server.
+These options apply the same connection and in-flight request limits as `--max-connections` and `--max-requests`, but only when `--admin-port` creates a separate admin server. When admin routes share the S3 listeners, the main S3 limits apply and the admin-specific values are unused. Both values must be positive for a dedicated admin server. A max-request value above max-connections is accepted with the same exhaustion warning as the S3 listener.
 ***
 ```
    --virtual-domain value, --vd value      enables the virtual host style bucket addressing with the specified arg as the base domain [$VGW_VIRTUAL_DOMAIN]
@@ -122,22 +123,22 @@ The `--disable-acl` option disables all bucket ACL (Access Control List) process
 ```
    --quiet, -q                             silence stdout request logging output (default: false) [$VGW_QUIET]
 ```
-The quiet option will silence the request info output enabled by default to stdout.
+The quiet option silences the request summary written to stdout by default. It does not disable `--access-log`, `--admin-access-log`, debug output selected by `--log-level`, startup messages, warnings, or errors.
 ***
 ```
-   --access-log value                      enable server access logging to specified file [$LOGFILE, $VGW_ACCESS_LOG]
+   --access-log value                      enable server access logging to specified file, stdout, stderr, or - for stdout [$LOGFILE, $VGW_ACCESS_LOG]
 ```
-The access-log value is optional. When defined, the server will write s3 server access log output to the specified file. It is suggested to use absolute paths for the server log file because the server may chdir into the backend root directory and change locations for relative paths. This option can also be set through LOGFILE env var. This option can only be set if log-webhook-url is not set. See [LogFile](./S3-server-access-log) for more details and log format.
+The access-log value is optional. A path appends S3 access records to that file; `stdout` and `-` write to standard output, and `stderr` writes to standard error. Stream names are case-insensitive. Use absolute file paths because some backends can change the process working directory. `VGW_ACCESS_LOG` is the preferred environment variable; the legacy `LOGFILE` variable is shared with the admin logger and can unintentionally configure both. This option is mutually exclusive with `--log-webhook-url`. See [S3 and Admin Access Logging](./S3-server-access-log) for formats, container configuration, and rotation.
 ***
 ```
-   --admin-access-log value                enable admin server access logging to specified file [$LOGFILE, $VGW_ADMIN_ACCESS_LOG]
+   --admin-access-log value                enable admin server access logging to specified file, stdout, stderr, or - for stdout [$LOGFILE, $VGW_ADMIN_ACCESS_LOG]
 ```
-The admin-access-log is similar to the access-log option, but is logging access to the versitygw admin API generally used for user management and bucket ownership.
+The admin-access-log option records admin API requests whether those routes share the S3 listener or use a dedicated `--admin-port`. It accepts the same file and stream destinations as `--access-log`, but uses a shorter admin-specific field layout. `VGW_ADMIN_ACCESS_LOG` is preferred over the shared legacy `LOGFILE` variable. Admin logging is independent of S3 file or webhook logging.
 ***
 ```
    --log-webhook-url value                 webhook url to send the audit logs [$WEBHOOK, $VGW_LOG_WEBHOOK_URL]
 ```
-The log-webhook-url is optional. When defined, the server will send s3 server access log entries to the provided webhook URL formatted as JSON. This option can also be set through the `WEBHOOK` or `VGW_LOG_WEBHOOK_URL` environment variables. This option can only be set if access-log is not set. See [Webhook](./Webhook-log-entries) for more details and log format.
+The log-webhook-url is optional. When defined, the server sends S3 access log entries to the provided webhook URL formatted as JSON. This option can also be set through the `WEBHOOK` or `VGW_LOG_WEBHOOK_URL` environment variables. It is mutually exclusive with `--access-log`; `--admin-access-log` can still be enabled because the webhook does not carry admin records. See [Webhook](./Webhook-log-entries) for more details and log format.
 ***
 ```
    --socket-perm value                     file permissions for file-backed UNIX domain sockets (octal, e.g. '0660'); ignored for TCP/IP and abstract namespace sockets [$VGW_SOCKET_PERM]
