@@ -1,5 +1,3 @@
-# VersityGW Documentation
-
 VersityGW is a high-performance, Apache-2.0-licensed translation service that
 exposes an S3-compatible API over POSIX filesystems, ScoutFS, Azure Blob
 Storage, other S3 services, and custom backends.

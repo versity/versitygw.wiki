@@ -1,5 +1,3 @@
-# Running Tests
-
 This page collects the repository commands used for local validation. For
 test architecture and suite scope, see [Project Testing](./Testing) and
 [Integration Test Suites](./Integration-Tests).

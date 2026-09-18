@@ -1,5 +1,3 @@
-# S3 and Admin Access Logging
-
 VersityGW can write separate audit records for S3 and admin API requests:
 
 ```text

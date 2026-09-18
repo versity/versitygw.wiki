@@ -1,7 +1,3 @@
-# POSIX Transparent Namespace: Keeping Your Data Accessible
-
-## Overview
-
 One of the distinguishing design decisions in VersityGW's POSIX backend is how it maps S3 object names to the underlying filesystem. Rather than storing objects in an opaque, gateway-specific format, VersityGW translates object keys directly into filesystem paths. An object stored as `reports/2026/january.csv` in a bucket becomes exactly that relative path on the POSIX filesystem — no encoding, no indirection, no proprietary layout.
 
 This transparency has meaningful implications for administrators who need to maintain control over their data beyond what the S3 API alone provides.

@@ -1,5 +1,3 @@
-# Troubleshooting
-
 ## Debug Output
 
 For detailed request/response/signature diagnostics, raise the debug logger's verbosity with the `--log-level` flag (or `VGW_LOG_LEVEL`): `debug` logs each request and response with credentials, tokens and signatures masked, `unsafe` masks nothing and prints them in the clear. The AWS Signature V4 canonical string and string-to-sign — the two values needed to diagnose a signature mismatch — are printed only at `unsafe`, never at plain `debug`.

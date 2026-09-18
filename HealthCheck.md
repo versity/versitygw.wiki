@@ -1,4 +1,3 @@
-# Health endpoint
 The Health Check endpoint can be optionally enabled for load balancer backend health checks. This allows the load balancer to verify the gateway is up and listening on the configured port, and only use gateways that are up and alive.
 
 The health endpoint is configured with the option:
@@ -23,7 +22,7 @@ Unable to parse response (syntax error: line 1, column 0), invalid XML received.
 b'OK'
 ```
 
-# Standalone IAM service
+## Standalone IAM service
 
 `--health` is a global option, so it configures the standalone IAM service's public listener too. It goes before the `iam` subcommand:
 ```
@@ -32,8 +31,8 @@ versitygw --port :7071 --health /health --access myaccess --secret mysecret iam 
 
 The private endpoint has no health route; the S3 gateway probes it with its own `/private/version` call at startup instead. See [Setup & Gateway Integration](./Standalone-IAM-Setup).
 
-# Example load balancer config
-## HAProxy
+## Example load balancer config
+### HAProxy
 The uri option should match the configured health endpoint. Other options may be needed for SSL enabled gateways.
 ```
 backend gateways

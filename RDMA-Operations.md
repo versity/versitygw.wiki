@@ -1,5 +1,3 @@
-# RDMA Operations
-
 This page covers observability and administration that exist only in the
 `vgwrdma` binary. For gateway-wide metrics and admin APIs, see the general
 [Metrics](./Metrics) and [Admin APIs](./Admin-APIs) pages. The client side of

@@ -1,5 +1,3 @@
-# S3 RDMA Gateway (vgwrdma)
-
 `vgwrdma` is a `versitygw`-based service that exposes a standard S3 API but
 accelerates PUT/GET object bodies with RDMA, using NVIDIA's cuObject protocol
 instead of transferring data through the normal HTTP body. A cuObject-aware

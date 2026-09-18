@@ -1,4 +1,4 @@
-# What the standalone IAM service is
+## What the standalone IAM service is
 
 `versitygw iam` runs an AWS-compatible IAM Query API as its own process, separate from the S3 gateway. It serves 41 actions — 39 IAM actions plus `AssumeRoleWithWebIdentity` and `GetCallerIdentity` from STS — over SigV4-authenticated HTTP, so it is driven with the ordinary `aws iam` and `aws sts` CLI commands and with any standard AWS SDK. It stores users, IAM roles, access keys, inline policies, OpenID Connect providers and STS sessions in either a file-backed directory or HashiCorp Vault. Permissions come from identity policies evaluated per request, credentials can be minted for a federated OIDC identity rather than handed out by an administrator, and the S3 gateway becomes a pure enforcement point that stores no credentials at all.
 
@@ -9,7 +9,7 @@ This is a different thing from the **built-in IAM backends** — `--iam-dir`, LD
 
 ---
 
-# The two interfaces
+## The two interfaces
 
 The IAM service listens on two distinct interfaces, with different audiences, different transports and different authorization rules.
 
@@ -62,7 +62,7 @@ Commands, flags, storage backends, certificate generation, protocol versioning, 
 
 ---
 
-# Comparison with the built-in IAM backends
+## Comparison with the built-in IAM backends
 
 | Capability | Standalone IAM service | Built-in backends (`--iam-dir`, LDAP, Vault, FreeIPA, S3) |
 |---|---|---|
@@ -80,11 +80,11 @@ The built-in **Vault** backend (`--iam-vault-*` on the gateway, an account direc
 
 ---
 
-# Behavioral consequences
+## Behavioral consequences
 
 The standalone service changes several behaviors that administrators coming from the built-in backends have learned to rely on. These are the ones that surprise people.
 
-## Single account scope
+### Single account scope
 
 Everything the service knows lives in one AWS account, whose id is the constant `000000000000` — **twelve** zeros. There is no multi-account model, no way to change the id, and no cross-account anything; every ARN the service issues or accepts carries it. The full ARN shapes are tabulated in [Identity Policies](./IAM-Policies).
 
@@ -92,7 +92,7 @@ An assumed-role session ARN uses the `sts` service, not `iam` — `arn:aws:sts::
 
 Every ARN you write into a policy must use `000000000000` too. An OIDC provider ARN naming a different account is rejected with `AccessDenied`; a role ARN naming a different account in `AssumeRoleWithWebIdentity` is indistinguishable from a nonexistent role and also yields `AccessDenied`. The condition key `aws:PrincipalAccount` is always `000000000000` for a non-root identity.
 
-## No role tiers
+### No role tiers
 
 Every IAM account the S3 gateway resolves through the standalone service is a plain user. The `admin`, `user` and `userplus` tiers of the built-in backends do not exist — the IAM object model has no field for them, and the gateway hard-codes the plain-user role for every resolved identity. Privilege comes from the identity policy attached to the user or role, and from nowhere else. Concretely:
 
@@ -102,7 +102,7 @@ Every IAM account the S3 gateway resolves through the standalone service is a pl
 
 Root is the only privileged identity, and it is not an IAM user at all. It is the `--access`/`--secret` pair given on the command line, matched by access-key equality before any store lookup, and never written to the storage backend. Root bypasses the IAM service's own policy middleware entirely, and on the S3 side it bypasses bucket policies, identity policies and ACLs alike. Both processes require one.
 
-## Fixed bucket ownership
+### Fixed bucket ownership
 
 Every bucket is owned by root. The standalone IAM client implements a *fixed bucket owner* contract, and the owner it returns is always the gateway's root account, carrying the POSIX identity from the `--iam-standalone-default-*` options — the posix backend's `--chuid`/`--chgid` chowns a new bucket to that uid/gid — because there is no per-user ownership left to express: every account is a plain user and the gateway cannot enumerate accounts (`ListUserAccounts` is not supported).
 
@@ -122,7 +122,7 @@ What gates the call instead is a new action, `s3:ListAllMyBuckets`, evaluated ag
 
 `s3:ListAllMyBuckets` is valid only in an identity policy. Putting it in a bucket policy is rejected with `Policy has invalid action`.
 
-## The admin API is largely unavailable
+### The admin API is largely unavailable
 
 The versitygw [Admin APIs](./Admin-APIs) manage accounts through the gateway's IAM backend. The standalone backend cannot serve those calls, so the user-management surface returns `XAdminMethodNotSupported` (HTTP 501, `The method is not supported in single root user mode.`):
 
@@ -136,7 +136,7 @@ The 501 is returned before the command's arguments are parsed, so `change-bucket
 
 Use `aws iam` against the IAM service instead of the four user commands. And note that because every standalone account is a plain user, the admin API is reachable **only by root** in the first place; an IAM user cannot call it no matter what its identity policy says.
 
-## Bucket policy principals are ARNs; ACL grantees are access key IDs
+### Bucket policy principals are ARNs; ACL grantees are access key IDs
 
 Bucket policy `Principal` values are AWS-style ARNs, validated against the IAM service when `PutBucketPolicy` stores the policy: `"Principal": "arn:aws:iam::000000000000:user/alice"` is accepted, while a bare user name, an access key id or a wildcard inside an ARN is rejected with `MalformedPolicy` / `Invalid principal in policy`. The accepted forms and the account-root delegation rule are on [Bucket Policies](./Bucket-Policies).
 
@@ -150,7 +150,7 @@ ACL grantees are the other half, and they are unchanged: a grantee is an **acces
 
 Identity policies and role trust policies are unaffected by the grantee rule — those use real ARNs, as documented in [Identity Policies](./IAM-Policies).
 
-## Managed policies are not supported
+### Managed policies are not supported
 
 Only **inline** policies exist: policy documents attached directly to one user or one role, managed with `PutUserPolicy` / `GetUserPolicy` / `DeleteUserPolicy` / `ListUserPolicies` and the matching `…RolePolicy` actions. There are no standalone policy objects to create, version, attach or reuse, and there are no IAM groups; every managed-policy and group action is absent from the router and answers with `InvalidAction` (the full list is in the [IAM API Reference](./IAM-API)).
 
@@ -158,7 +158,7 @@ Plan for it: a permission set shared by many users has to be duplicated as an in
 
 ---
 
-# Getting started
+## Getting started
 
 A file-backed IAM service and an S3 gateway on one host, a user with an access key and an inline policy, and a request made with it.
 
@@ -239,7 +239,7 @@ Anything outside the policy is denied, and the message names the identity ARN an
 
 ---
 
-# See also
+## See also
 
 - [Standalone IAM Setup](./Standalone-IAM-Setup) — flags, storage, private endpoint, startup errors
 - [IAM API Reference](./IAM-API) — per-action reference for all 41 actions

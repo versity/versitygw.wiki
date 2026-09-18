@@ -1,5 +1,3 @@
-# S3 RDMA Overview
-
 versitygw ships an optional RDMA-accelerated gateway binary, `vgwrdma`, that exposes the same S3 API as the standard gateway but moves object data over an RDMA fabric instead of through the HTTP body. The target workload is lower latency and higher throughput for large object transfers in HPC, AI/ML, and data-intensive workloads where the client and storage server are connected by a high-speed RDMA fabric such as RoCE or InfiniBand.
 
 ## Key concepts

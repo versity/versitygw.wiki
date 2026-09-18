@@ -1,4 +1,3 @@
-# Identity and Access Management (IAM)
 The gateway can support multi-tenant mode using an IAM service. The default is to operate in single tenant mode (root account only). To enable multi-tenant, one of the IAM services must be selected.
 
 Two families of IAM service exist. The built-in backends — internal ([`--iam-dir`](#iam-internal)), [S3](#iam-s3), [Vault](#iam-vault), [LDAP](#iam-ldap) and [FreeIPA](#iam-freeipa) — are account directories the gateway reads itself and manages through the [Admin APIs](./Admin-APIs); everything below describes them unless noted otherwise. The [standalone IAM service](./Standalone-IAM) is a separate `versitygw iam` process serving an AWS-compatible IAM and STS Query API, managed with `aws iam` rather than `versitygw admin`, where access is decided by policy evaluation rather than by an account role.

@@ -1,5 +1,3 @@
-# POSIX Object Versioning
-
 See [S3 Userguide Versioning](https://docs.aws.amazon.com/AmazonS3/latest/userguide/Versioning.html) for client workflow details.
 
 This page is intended to described the server side implementation details for object versioning.

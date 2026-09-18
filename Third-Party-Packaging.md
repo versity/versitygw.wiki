@@ -1,9 +1,9 @@
-# Official release packages:
+## Official release packages:
 GitHub Releases [https://github.com/versity/versitygw/releases](https://github.com/versity/versitygw/releases)<br>
 Docker [https://hub.docker.com/r/versity/versitygw](https://hub.docker.com/r/versity/versitygw)<br>
 GitHub container registry [https://github.com/versity/versitygw/pkgs/container/versitygw](https://github.com/versity/versitygw/pkgs/container/versitygw)
 
-# 3rd party provided:
+## 3rd party provided:
 homebrew [https://formulae.brew.sh/formula/versitygw](https://formulae.brew.sh/formula/versitygw)<br>
 FreeBSD Ports [https://www.freshports.org/filesystems/versitygw/](https://www.freshports.org/filesystems/versitygw/)<br>
 pkgx [https://github.com/pkgxdev/pantry/blob/main/projects/versity.com/versitygw/package.yml](https://github.com/pkgxdev/pantry/blob/main/projects/versity.com/versitygw/package.yml)<br>

@@ -1,6 +1,6 @@
 The [standalone IAM service](./Standalone-IAM) can turn an ID token issued by an external OpenID Connect provider into temporary S3 credentials. A CI job, a Kubernetes pod, or any workload that already holds an OIDC token can therefore talk to the S3 gateway without a long-lived access key ever being created, distributed, or rotated.
 
-# Table of Contents
+## Table of Contents
 - [The federation flow](#the-federation-flow)
 - [Registering an OIDC provider](#registering-an-oidc-provider)
 - [Automatic thumbprint fetching](#automatic-thumbprint-fetching)
@@ -16,7 +16,7 @@ The [standalone IAM service](./Standalone-IAM) can turn an ID token issued by an
 
 ---
 
-# The federation flow
+## The federation flow
 
 ```mermaid
 sequenceDiagram
@@ -52,7 +52,7 @@ The IAM service needs outbound access to the identity provider: once at enrollme
 
 ---
 
-# Registering an OIDC provider
+## Registering an OIDC provider
 
 `CreateOpenIDConnectProvider` is an ordinary IAM action, and [IAM API](./IAM-API) carries its parameter table and signing rules. What follows is what a federation user needs on top of them.
 
@@ -66,7 +66,7 @@ Every other provider action addresses the provider by its ARN, which is derived 
 
 An account may hold at most 100 providers; beyond that the call returns `LimitExceeded` / `Cannot exceed quota for OpenIDConnectProvidersPerAccount: 100` with HTTP 409. Registering a URL that already exists returns `EntityAlreadyExists` / `Provider with url https://<url> already exists.`, also HTTP 409.
 
-## Provider URL rules
+### Provider URL rules
 
 The URL is validated before anything else happens, in this order:
 
@@ -89,13 +89,13 @@ and parse failures use variants **without** one.
 - **A trailing slash is part of the provider's identity.** `https://idp.example.com` and `https://idp.example.com/` are two distinct providers with two distinct ARNs, and a token's `iss` must match the registered form exactly.
 - **The URL is never case-folded.** `https://EXAMPLE.com` and `https://example.com` are different providers.
 
-## Client IDs
+### Client IDs
 
 `ClientIDList` holds the audience values the IdP will put in the token's `aud` (or `azp`) claim. At assume time the effective audience must be an **exact, case-sensitive** member of this list, or the token is rejected. More than 100 entries yields `LimitExceeded` / `Cannot exceed quota for ClientIdsPerOpenIdConnectProvider: 100` (HTTP 409); an entry over 255 characters yields `ValidationError` / `…Value at 'clientID' failed to satisfy constraint: Member must have length less than or equal to 255`.
 
 There is no minimum length, no character-set check, and no de-duplication at create time. A provider with an **empty** `ClientIDList` can never satisfy the audience check, so no token will ever be accepted for it; if you create a provider without `--client-id-list`, add one with `AddClientIDToOpenIDConnectProvider` before trying to federate.
 
-## Thumbprints
+### Thumbprints
 
 By default, thumbprints are a trust anchor for later discovery and JWKS
 fetches, which is what makes an IdP behind a private CA usable. They are
@@ -110,7 +110,7 @@ ignored when `--oidc-allow-insecure-transport` disables TLS authentication.
 
 Thumbprints are **not** checked for hex characters — a 40-character run of `z` is accepted and stored. They are lowercased on storage, so an uppercase submission reads back lowercase.
 
-## Managing an existing provider
+### Managing an existing provider
 
 [IAM API](./IAM-API) has the full CRUD surface, including the ordered ARN validation and the two different `NoSuchEntity` wordings. The behaviors that matter to federation are:
 
@@ -127,7 +127,7 @@ Provider tag keys are compared byte for byte, unlike user and role tag keys whic
 
 ---
 
-# Automatic thumbprint fetching
+## Automatic thumbprint fetching
 
 When `CreateOpenIDConnectProvider` is called with `ThumbprintList` **entirely omitted**, the service obtains a thumbprint itself:
 
@@ -160,7 +160,7 @@ HTTP:    400
 
 Supply `ThumbprintList` explicitly for such providers, having obtained the fingerprint through some independently verified channel.
 
-## Disabling automatic fetching
+### Disabling automatic fetching
 
 ```
    --disable-oidc-thumbprint-autofetch              reject CreateOpenIDConnectProvider requests that omit ThumbprintList instead of auto-fetching it over an outbound TLS connection (default: false) [$VGW_IAM_DISABLE_OIDC_THUMBPRINT_AUTOFETCH]
@@ -179,7 +179,7 @@ HTTP:    400
 > [!IMPORTANT]
 > This flag does **not** disable the network fetch that happens at `AssumeRoleWithWebIdentity` time. Every assume request that misses the cache still retrieves the issuer's `/.well-known/openid-configuration` document and its JWKS over HTTPS. There is no flag to turn that off and no way to preload a key set, so a standalone IAM service with no outbound network access can register providers but can never complete a web identity exchange.
 
-## Computing a thumbprint yourself
+### Computing a thumbprint yourself
 
 Take the **last** certificate in the chain the issuer presents and SHA-1 hash it:
 
@@ -198,7 +198,7 @@ You may register up to five thumbprints, which is how you stage a CA rotation: a
 
 ---
 
-# Private and isolated providers
+## Private and isolated providers
 
 Two `versitygw iam` flags relax the secure public-provider defaults:
 
@@ -278,7 +278,7 @@ for deployment safeguards and Helm configuration.
 
 ---
 
-# Role trust policies
+## Role trust policies
 
 A role's `AssumeRolePolicyDocument` decides *who* may assume it. Its grammar is close to the inverse of an [identity policy](./IAM-Policies):
 
@@ -290,7 +290,7 @@ A role's `AssumeRolePolicyDocument` decides *who* may assume it. Its grammar is 
 | `Resource` / `NotResource` | Required | **Forbidden** |
 | `Condition` | Optional | Optional, but effectively mandatory for shared providers |
 
-## Trust policy grammar
+### Trust policy grammar
 
 - `Version`, if present, must be `2008-10-17` or `2012-10-17`; policy variables (`${…}`) are substituted only under `2012-10-17`. A bad value returns `MalformedPolicyDocument` / `The policy must contain a valid version string`.
 - The usual document skeleton applies, with these exact messages: an absent or empty `Statement` gives `Could not parse the policy: Statement is empty!`; duplicate non-empty `Sid` values give `The Statement Ids in the policy are not unique`; a missing `Effect` gives `Missing required field Effect` and any value other than `Allow`/`Deny` gives `Invalid effect: <value>`.
@@ -306,7 +306,7 @@ A role's `AssumeRolePolicyDocument` decides *who* may assume it. Its grammar is 
 
 At assume time, only statements whose `Action`/`NotAction` covers `sts:AssumeRoleWithWebIdentity` and whose `Principal.Federated` resolves to a registered provider whose URL equals the token's issuer are considered. Action matching is a case-insensitive glob, so `sts:*` and `sts:AssumeRole*` both match. `Principal.AWS` and `Principal.Service` statements are ignored for this flow. A matching `Deny` beats every `Allow`, and a `Condition` that cannot be evaluated is treated as a `Deny`.
 
-## A scoped trust policy
+### A scoped trust policy
 
 A good trust policy pins both the audience and the subject:
 
@@ -333,7 +333,7 @@ A good trust policy pins both the audience and the subject:
 
 Condition keys here are prefixed with the **scheme-stripped provider URL**, so they read `token.actions.githubusercontent.com:sub` rather than a bare `sub`, and any top-level claim beyond the well-known ones is exposed as `<provider-url>:<claim>`. Key names are matched case-insensitively; values are not. [Policy Conditions](./Policy-Conditions) lists the keys a trust policy sees, the claim-to-string coercion rules, and every operator available.
 
-## Shared providers require a tenancy condition
+### Shared providers require a tenancy condition
 
 Many public OIDC issuers mint tokens for *every* customer of the service, so trusting the issuer alone would trust the whole internet. For a list of known shared-audience providers, versitygw rejects a trust policy at write time unless its `Condition` scopes that provider's tenancy claim:
 
@@ -358,19 +358,19 @@ What counts as "scoping":
 
 A private or self-hosted provider that is not on this list imposes no extra requirement, but scoping the subject is still the right thing to do.
 
-## Updating a trust policy
+### Updating a trust policy
 
 `UpdateAssumeRolePolicy` replaces a role's trust policy wholesale. It runs the same grammar validation, the same shared-provider tenancy check, and the same 2048-byte limit as `CreateRole`, and it takes effect immediately for new assume requests. Sessions already issued are unaffected — they keep the permissions they were minted with until they expire.
 
 ---
 
-# Exchanging a token for credentials
+## Exchanging a token for credentials
 
 `AssumeRoleWithWebIdentity` is the **only** route on the whole IAM/STS endpoint that requires no credentials. It is not merely tolerant of a bad signature: the request never reaches the authentication middleware, so a signature, if one is present, is never checked at all. That is by design — the caller has no identity yet, and the ID token is itself the credential being presented. It shares the listener with everything else and is told apart by `Version=2011-06-15`.
 
 What actually gates the call is therefore the combination of the role's trust policy, the provider's client ID list, and the token's signature. The only server-side throttles are the global `--max-requests` limiter, if you have configured one, and the 1000-live-sessions-per-role cap.
 
-## Request parameters
+### Request parameters
 
 [IAM API](./IAM-API) carries the parameter table. Two constraints bite in practice: `RoleArn` must equal the role's stored ARN **exactly**, path included, and `PolicyArns` and `ProviderId` are rejected outright with `InvalidInput` / `PolicyArns is not supported by this implementation.` (triggered by any `PolicyArns.member.` parameter) and `InvalidInput` / `ProviderId is not supported by this implementation.`
 
@@ -389,7 +389,7 @@ aws --endpoint-url http://iam.example.com:7070 --region us-east-1 \
     --web-identity-token "$TOKEN"
 ```
 
-## Response
+### Response
 
 The response is AWS's own `AssumeRoleWithWebIdentityResponse` shape. Four elements are worth reading twice:
 
@@ -400,7 +400,7 @@ The response is AWS's own `AssumeRoleWithWebIdentityResponse` shape. Four elemen
 | `Provider` | The **raw `iss` claim**, scheme included — not the provider ARN. |
 | `PackedPolicySize` | The session policy's size as a percentage of the 2048-byte budget. Omitted **entirely** when no `Policy` was supplied. |
 
-## Using the session credentials
+### Using the session credentials
 
 The S3 gateway reads `X-Amz-Security-Token` from the request, resolves the session over the private endpoint to the IAM service, and receives back only a derived SigV4 signing key — the session's secret never crosses that channel. Presigned URLs work too; the token rides in the signed canonical query string.
 
@@ -410,9 +410,9 @@ Session credentials only work when the S3 gateway is running against the standal
 
 ---
 
-# How the token is validated
+## How the token is validated
 
-## Validation order
+### Validation order
 
 The order matters, because it decides which error you see when more than one thing is wrong.
 
@@ -435,7 +435,7 @@ Two consequences are worth internalizing:
 
 The issuer is matched by stripping a leading `https://` from `iss` and comparing the remainder for **exact string equality** against a registered provider's stored URL. Only `https://` is stripped, so an `iss` with any other scheme can never match; and a trailing slash difference is a mismatch.
 
-## Audience resolution and azp
+### Audience resolution and azp
 
 The `aud` claim may be a single string or an array; empty strings are dropped.
 
@@ -445,7 +445,7 @@ The `aud` claim may be a single string or an array; empty strings are dropped.
 
 The **effective** audience is what the trust policy's `<provider-url>:aud` key holds, what the `ClientIDList` membership check compares, and what the response's `Audience` element reports.
 
-## Discovery and JWKS fetching
+### Discovery and JWKS fetching
 
 To verify a signature the service fetches
 `<provider-url>/.well-known/openid-configuration`, then the `jwks_uri` it
@@ -462,7 +462,7 @@ allowed an HTTP provider.
 - **SSRF-safe HTTP client:** both fetches use a client with an 8 second timeout, at most 5 redirects, a 1 MiB response body cap, and the same disallowed-address guard as the thumbprint fetch, applied per TCP connection so redirect targets are covered too. Redirects must remain HTTPS unless insecure transport allows HTTP. The private-endpoint flag waives the address check for every connection and redirect target, but DNS is still resolved once per connection and the selected IP is dialed directly. A non-200 response is an error.
 - **Thumbprint pinning:** by default, if the provider has thumbprints, the top certificate of the presented chain is SHA-1 hashed and compared case-insensitively against each of them. On a match, that certificate becomes the **sole trust root** and the leaf must chain to it and match the requested hostname. When no thumbprint matches, ordinary hostname and system-CA verification applies. With insecure transport enabled, all of these checks are skipped, including thumbprint pinning.
 
-## Token failure modes
+### Token failure modes
 
 | Cause | Code | HTTP | Message |
 |---|---|---|---|
@@ -482,7 +482,7 @@ The `AccessDenied` message is deliberately identical for "no such role", "the AR
 
 ---
 
-# Session policies
+## Session policies
 
 The optional `Policy` parameter attaches an inline policy to the session itself. It uses **identity policy** grammar, not trust policy grammar: `Principal` is forbidden, `Action` and `Resource` are required in every statement, actions must be vendor-prefixed, and resources must be ARN-shaped or `*`. The maximum size is 2048 bytes — much smaller than the 131072-byte limit on a `PolicyDocument` parameter. Pass it as `--policy '{"Version":"2012-10-17",…}'` on the assume call.
 
@@ -495,7 +495,7 @@ Two properties of that intersection are specific to this gateway:
 
 ---
 
-# GetCallerIdentity
+## GetCallerIdentity
 
 `GetCallerIdentity` is the other STS action the endpoint serves. Unlike `AssumeRoleWithWebIdentity` it **is** authenticated: SigV4 scoped to service `sts` and region `us-east-1`. It takes no parameters beyond `Action` and `Version=2011-06-15`, and it needs no identity policy grant — it never reaches the policy middleware, matching AWS.
 
@@ -509,7 +509,7 @@ It is the quickest way to confirm a freshly minted session works, and it still a
 
 ---
 
-# Session credential limits
+## Session credential limits
 
 | Property | Value |
 |---|---|
@@ -532,7 +532,7 @@ Beyond expiry, a few sharp edges are worth knowing before you design around sess
 
 ---
 
-# Worked example with GitHub Actions
+## Worked example with GitHub Actions
 
 This example mirrors the project's own live end-to-end test, so the shape is known to work against a real IdP. GitHub Actions is convenient here because it is a public, free OIDC issuer with a CA-issued certificate, reachable from inside any workflow run.
 
@@ -574,7 +574,7 @@ Export the returned `AccessKeyId`, `SecretAccessKey` and `SessionToken` as `AWS_
 
 ---
 
-# Troubleshooting
+## Troubleshooting
 
 | Symptom | Cause | Fix |
 |---|---|---|

@@ -1,5 +1,3 @@
-# Standalone IAM setup and gateway integration
-
 This page is the configuration reference for the standalone IAM service — the `versitygw iam` process — and for the S3 gateways that authenticate against it. For what the service *is* and why you would run one, see [Standalone IAM](./Standalone-IAM).
 
 # Table of Contents

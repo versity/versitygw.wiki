@@ -1,7 +1,7 @@
 > [!NOTE]
 > Open a bug report or feature request in [versitygw Issues](https://github.com/versity/versitygw/issues/new/choose) for any bugs or new feature requests
 
-# Table of Contents
+## Table of Contents
 - [Enabling VersityGW WebGUI](#enabling-versitygw-webgui)
 - [Deployment modes](#deployment-modes)
 - [CORS and browser access](#cors-and-browser-access)
@@ -26,7 +26,7 @@ The WebGUI is **NOT** enabled by default. The listening port must be configured 
 
 This guide covers the configuration, authentication, and usage of the VersityGW WebGUI interface. A single build serves every deployment: an S3 gateway on its own, the [standalone IAM service](./Standalone-IAM) on its own, and both together. What you see after signing in is decided by what your credentials can actually reach, not by a role name stored anywhere.
 
-# Enabling VersityGW WebGUI
+## Enabling VersityGW WebGUI
 ```
    --webui value [ --webui value ]                                    enable WebUI server on the specified listen address (e.g. ':7071', '127.0.0.1:7071', 'localhost:7071', '/run/vgw/webui.sock'; supports the same UNIX socket forms as --port; can be specified multiple times for listening on multiple addresses; disabled when omitted) [$VGW_WEBUI_PORT]
    --webui-cert value                                                 TLS cert file for WebUI (defaults to --cert value when WebUI is enabled) [$VGW_WEBUI_CERT]
@@ -52,7 +52,7 @@ CORS is not optional for a browser. Read [CORS and browser access](#cors-and-bro
 
 ---
 
-# Deployment modes
+## Deployment modes
 
 One binary and one embedded WebUI bundle serve three deployments. The difference is which endpoints the login page offers and which endpoints the browser can reach with your credentials.
 
@@ -62,7 +62,7 @@ One binary and one embedded WebUI bundle serve three deployments. The difference
 | IAM only | `versitygw iam` | IAM | IAM, IAM Users, IAM Roles, IAM Providers |
 | S3 and IAM | either process | S3, IAM | Dashboard, Buckets, Explorer, IAM, IAM Users, IAM Roles, IAM Providers |
 
-## S3 only
+### S3 only
 
 The original behavior, unchanged: the S3 gateway hosts the WebUI, a built-in IAM backend (`--iam-dir`, LDAP, [Vault](./IAM-Vault), FreeIPA or S3) holds the accounts, and the [admin API](./Admin-APIs) manages them. The S3 and admin endpoint fields are prefilled from the gateway's own ports, and the IAM field renders empty.
 
@@ -72,7 +72,7 @@ versitygw --access test --secret test --iam-dir /tmp/gw \
   posix /data
 ```
 
-## IAM only
+### IAM only
 
 The standalone IAM service can host the WebUI itself, for an identity control plane that runs no S3 gateway at all.
 
@@ -119,7 +119,7 @@ The mirror arrangement works too: let the IAM service host the WebUI and point i
 
 ---
 
-# CORS and browser access
+## CORS and browser access
 
 > [!IMPORTANT]
 > `--cors-allow-origin` applies to the `iam` command as well as to the S3 gateway. Every WebUI call to the IAM API is cross-origin, because the WebUI never shares a port with the IAM API. **Without an allowed origin the IAM CORS middleware is not registered at all and no browser can reach the IAM API.** The only symptom is IAM navigation that silently never appears.
@@ -144,7 +144,7 @@ An IAM endpoint the browser cannot reach does not block sign-in: the session sig
 
 Once the WebGUI is enabled and the gateway is running, you can access the interface through your web browser.
 
-# Login
+## Login
 To access the WebGUI, navigate to the URL specified in your port configuration in a web browser. For example, if using the configuration shown above, visit [http://127.0.0.1:7071](http://127.0.0.1:7071).
 
 The login page allows you to authenticate using your access and secret key credentials. Advanced options are available to specify alternative S3, admin or IAM endpoints if your gateway is configured with custom endpoints. By default, the WebGUI uses the endpoints from the process hosting the interface.
@@ -163,7 +163,7 @@ Advanced Options holds three endpoint fields, and the page rearranges itself as 
 
 ---
 
-# Capability-gated navigation
+## Capability-gated navigation
 
 Navigation is decided by capability, not by a role name. On sign-in the session probes the S3, admin and IAM endpoints **independently**, and one success never masks another.
 
@@ -181,7 +181,7 @@ The badge under the access key in the bottom-left user panel names the combinati
 
 ---
 
-# The admin API in a standalone IAM deployment
+## The admin API in a standalone IAM deployment
 
 Once the session has an IAM endpoint, the admin API is not merely deprioritised — it is not used at all. The standalone IAM service **is** the user directory, so there are no gateway accounts for the admin API to create or list, and bucket ownership is fixed rather than transferable; access comes from [identity policies](./IAM-Policies) and [bucket policies](./Bucket-Policies) instead.
 
@@ -189,7 +189,7 @@ Once the session has an IAM endpoint, the admin API is not merely deprioritised 
 * `users.html` redirects to `iam-users.html`. The IAM check runs before the admin check on purpose: a standalone-IAM session is never admin, so checking admin first would bounce it to the landing page instead of to the IAM equivalent.
 * Every admin-only surface stays off screen — the Users navigation link on every page, the Dashboard's Total Users card, its Manage Users quick action, and its Recent Users table.
 
-## Dashboard and Buckets remain available
+### Dashboard and Buckets remain available
 
 The management pages are not admin-only. Any S3 session in a standalone-IAM deployment gets them, running on the **S3 and IAM APIs alone** and surfacing each denial per action rather than redirecting.
 
@@ -202,7 +202,7 @@ Which buckets a caller may see and act on is decided per request by policy rathe
 
 ---
 
-# Browser-side request signing
+## Browser-side request signing
 
 The WebUI signs IAM and STS calls **in the browser**, with the signing region fixed to `us-east-1` regardless of the region chosen on the login page. It never assumes a role and never uses session tokens — roles and identity providers are managed from the UI, not exercised by it; see [STS & Web Identity](./STS-Web-Identity) for the federation flow itself.
 
@@ -213,7 +213,7 @@ The WebUI signs IAM and STS calls **in the browser**, with the signing region fi
 
 The following sections describe the management pages backed by the gateway's **admin API**. They apply only when the WebUI session has an admin endpoint, which means a deployment using one of the built-in IAM backends. In a standalone IAM deployment the Dashboard and Buckets pages drop to the IAM-managed forms described in [Dashboard and Buckets remain available](#dashboard-and-buckets-remain-available), and the Users page is replaced by [IAM Users](#iam-users), [IAM Roles](#iam-roles) and [IAM Providers](#iam-providers). If you're using a standard user account, skip ahead to the [Explorer](#explorer) section.
 
-# Admin Dashboard
+## Admin Dashboard
 
 The Admin Dashboard is only enabled when an IAM service is defined. If the gateway is running in single user mode with no IAM service, then the admin login will be treated as a normal user since there are no accounts to manage. For this case skip down to user explorer documentation.
 
@@ -227,7 +227,7 @@ The left navigation menu provides access to all WebGUI functionality. Which entr
 
 ![admin-dashboard](https://github.com/user-attachments/assets/35ca3912-cb0a-4e90-a2e0-b13cca6a5d61)
 
-# Admin Users
+## Admin Users
 
 This page is reachable in admin-API mode only. When the session has an IAM endpoint its navigation link is hidden and its URL redirects to [IAM Users](#iam-users).
 
@@ -239,7 +239,7 @@ The Users page provides comprehensive account management capabilities. From this
 
 ![admin-users](https://github.com/user-attachments/assets/482c7100-3f78-4ac7-b517-466a50d40e25)
 
-## Creating a New User
+### Creating a New User
 
 Click the `+ Create User` button to open the user creation dialog. You can configure:
 * **Access Key**: Enter manually or click "Generate" for an automatic key
@@ -249,7 +249,7 @@ Click the `+ Create User` button to open the user creation dialog. You can confi
 
 ![create-user](https://github.com/user-attachments/assets/8a75e76b-d011-4013-8542-6ffe967f1591)
 
-# Admin Buckets
+## Admin Buckets
 
 The Buckets page provides administrative bucket management capabilities. From this interface, admins can:
 * View all buckets across all users
@@ -260,7 +260,7 @@ The Buckets page provides administrative bucket management capabilities. From th
 
 When the owner list cannot be enumerated, the owner picker in the create form degrades to a free-text field with the placeholder **"Access key ID of a user"**, since an owner is identified by access key ID.
 
-# Admin Explorer
+## Admin Explorer
 
 The Explorer page is the primary interface for browsing and managing bucket contents. This view is available to both admin and standard user accounts, with the key difference being scope:
 * **Admin accounts**: Can view and manage all buckets across all users
@@ -274,8 +274,8 @@ For detailed Explorer functionality, see the [Explorer](#explorer) section below
 
 The Explorer is the primary workspace for managing buckets and objects. It is available to every session whose credentials the S3 API accepted.
 
-# Explorer
-## Buckets
+## Explorer
+### Buckets
 The Explorer page at the top level displays a table of buckets accessible to your account (buckets you own for standard users, or all buckets for admin accounts). The bucket table includes:
 * **Name**: The bucket identifier
 * **Versioning**: Current versioning status (Enabled/Suspended)
@@ -299,7 +299,7 @@ If the sign-in probe established that the credentials work against S3 but may no
 
 When the gateway is backed by the standalone IAM service, a bucket policy `Principal` is a principal ARN — a user, a role, an assumed-role session, the account root, or `*` — as covered in [Bucket Policies](./Bucket-Policies), while an ACL grantee is still an access key ID, as covered in [Standalone IAM Service](./Standalone-IAM). The Policy Manager's help text and its Load Example button follow the backend in use: user ARNs under the standalone IAM service, access keys under the gateway's own account store.
 
-## Objects
+### Objects
 Clicking on a bucket name opens the object explorer, which provides a folder-based hierarchical view of the bucket contents. Within this view, you can:
 * Create new folders to organize objects
 * Upload objects via drag-and-drop or file selector
@@ -335,7 +335,7 @@ The object explorer table displays the following information for each object:
 
 The remaining sections describe the pages backed by the [standalone IAM service](./Standalone-IAM). They appear whenever the session was given an IAM endpoint the service accepted.
 
-# IAM overview
+## IAM overview
 
 `Identity & Access` is the landing page of the IAM section and of an IAM-only session, and it names the IAM API endpoint the session is using.
 
@@ -345,7 +345,7 @@ The **My Identity** card is built from STS `GetCallerIdentity`, the one call eve
 
 <img width="960" height="600" alt="iam-overview" src="https://github.com/user-attachments/assets/3ac34103-943d-45c7-ba83-496f28677109" />
 
-# IAM Users
+## IAM Users
 
 The IAM Users page lists the users held by the standalone IAM service — **Path**, **User Name**, **ARN**, **Created**, and per-row Manage and delete actions — with a search box over the loaded rows, a path-prefix filter that narrows the server-side listing, and **Load More** paging through 100 users at a time. If listing is denied the page offers an escape hatch: open a single user by name. Listing users and acting on one are separate permissions.
 
@@ -368,7 +368,7 @@ The **Edit Tags** dialog is shared by all three IAM pages. It edits the whole ta
 
 <img width="960" height="600" alt="iam-user-inline-policies" src="https://github.com/user-attachments/assets/734c0e65-69bf-4c8a-b81d-7689392191a8" />
 
-# IAM Roles
+## IAM Roles
 
 The IAM Roles page lists roles with **Path**, **Role Name**, **ARN**, **Created** and **Max Session**, with the same search box, path-prefix filter and **Load More** paging as the users list.
 
@@ -378,7 +378,7 @@ The IAM Roles page lists roles with **Path**, **Role Name**, **ARN**, **Created*
 
 <img width="960" height="600" alt="role-trust-policy-editor" src="https://github.com/user-attachments/assets/4cb77d0c-68f7-4b0a-8df3-1cfa3fcd545a" />
 
-# IAM Providers
+## IAM Providers
 
 The IAM Providers page manages the OIDC identity providers a role's trust policy can federate to. See [STS & Web Identity](./STS-Web-Identity) for the token exchange itself.
 

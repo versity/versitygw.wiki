@@ -1,4 +1,4 @@
-# Download Gateway
+## Download Gateway
 ### Download release binary
 Download a release binary from [Releases](https://github.com/versity/versitygw/releases)
 
@@ -14,7 +14,7 @@ cd versitygw
 make
 ```
 
-# Run Gateway
+## Run Gateway
 ### Create backend directory if it doesn't already exist
 Enabling versioning is optional, but included in the examples. The examples also show how to enable the optional web ui on port 8080.
 ```
@@ -31,7 +31,7 @@ ROOT_ACCESS_KEY=myaccess ROOT_SECRET_KEY=mysecret ./versitygw --iam-dir /tmp/vgw
 versitygw --access myaccess --secret mysecret --iam-dir /tmp/vgw --webui :8080 posix --versioning-dir /tmp/vers /tmp/vgw
 ```
 
-# Test client interactions
+## Test client interactions
 ### Using aws cli
 Set client credentials to root account.
 ```
@@ -47,10 +47,10 @@ Upload a file "localfile" to the S3 gateway calling it "/test/file" within the b
 aws --endpoint-url http://127.0.0.1:7070 s3 cp localfile s3://mybucket/test/file
 ```
 
-# Test WebUI
+## Test WebUI
 Open a browser on [http://127.0.0.1:8080](http://127.0.0.1:8080) and login with acesskey/secretkey credentials (myaccess/mysecret).
 
-# Run the standalone IAM service
+## Run the standalone IAM service
 For identity policies, IAM roles, access key management and OIDC federation, run the standalone IAM service instead of `--iam-dir`. Global options come before the `iam` subcommand, `--dir` after it, and the storage directory must already exist — the service does not create it.
 ```
 mkdir -p /tmp/versitygw-iam

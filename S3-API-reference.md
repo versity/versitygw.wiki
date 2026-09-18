@@ -1,5 +1,3 @@
-# S3 API Compatibility
-
 VersityGW implements the commonly used S3 bucket, object, multipart,
 authorization, tagging, object-lock, CORS, and website APIs. The current AWS
 operation reference is available at

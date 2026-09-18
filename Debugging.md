@@ -1,5 +1,3 @@
-# Debug
-
 Debug logging is controlled by the `--log-level` option:
 
 ```

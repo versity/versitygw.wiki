@@ -1,5 +1,3 @@
-# POSIX Metadata Storage Options
-
 _These alternative metadata storage options are currently experimental and not tested as well as the default xattr options_
 
 By default for POSIX backend, metadata is stored using extended attributes (xattrs). However, on filesystems that do not support xattrs, there are alternative options:

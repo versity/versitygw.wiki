@@ -20,7 +20,7 @@ ROOT_ACCESS_KEY=myaccess ROOT_SECRET_KEY=mysecret ./versitygw --cert $PWD/cert.p
 
 ***
 
-# aws cli
+## aws cli
 link to docs: [https://aws.amazon.com/cli/](https://aws.amazon.com/cli/)
 
 set the following env vars:
@@ -37,7 +37,7 @@ example:
 aws --no-verify-ssl s3 ls s3://
 ```
 
-# s3cmd
+## s3cmd
 link to docs: [https://s3tools.org/s3cmd](https://s3tools.org/s3cmd)
 
 create a configuration file such as `s3cfg.local`:
@@ -64,7 +64,7 @@ example:
 s3cmd --no-check-certificate -c ./s3cfg.local ls s3://
 ```
 
-# mc
+## mc
 link to GitHub: [https://github.com/minio/mc](https://github.com/minio/mc)
 
 setup alias, we will call this `local`
@@ -80,7 +80,7 @@ example:
 mc ls --insecure local
 ```
 
-# Cyberduck
+## Cyberduck
 Add new service bookmark by selecting the "+" at the bottom left of the main page.<br>
 Select type as "Amazon S3"<br>
 Fill out Server, Port, Access Key ID, Secret Access Key<br>
@@ -94,7 +94,7 @@ accept server certificate when asked
 
 ***
 
-# Session credentials
+## Session credentials
 
 The examples above all use a long-lived access key and secret. Credentials from `AssumeRoleWithWebIdentity` on the standalone IAM service — which listens on its own port, separate from the S3 endpoint — are temporary and carry a third component, a session token (`AWS_SESSION_TOKEN` for the aws cli and most SDKs, `aws_session_token` in a profile), and they authenticate only against a gateway started with `--iam-standalone-endpoint`. Clients that offer only an access key and a secret field, including some GUI browsers, cannot use session credentials at all — use a long-lived IAM access key with those.
 

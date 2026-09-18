@@ -1,5 +1,3 @@
-# ScoutAM Specific Enhancements
-
 The Versity Gateway works alongside [ScoutAM](https://www.versity.com/products/scoutam/), Versity's commercial mass storage data management product, to achieve a on premise Glacier like workflow. This combination allows users to store, retrieve, and manage large volumes of data across different storage systems including tape storage systems. The integration of Versity Gateway and ScoutAM allows deployment of massive archive systems on premise with the compatibility of cloud archive APIs.
 
 ## Optimized Writes

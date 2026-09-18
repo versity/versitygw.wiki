@@ -1,4 +1,4 @@
-# Docker containers for releases
+## Docker containers for releases
 
 DockerHub - [versity/versitygw](https://hub.docker.com/r/versity/versitygw)
 ```

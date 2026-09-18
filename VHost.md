@@ -1,6 +1,4 @@
 
-# Enabling Virtual Host-Style Bucket Access
-
 VersityGW supports two primary styles for addressing buckets in S3 requests: path-style and virtual host-style. This page explains how to enable and use virtual host-style access, its implications, and how it differs from the default path-style access. When virtual host-style access is enabled, the service still accepts path-style requests as well.
 
 ***
