@@ -4,6 +4,7 @@ The [standalone IAM service](./Standalone-IAM) can turn an ID token issued by an
 - [The federation flow](#the-federation-flow)
 - [Registering an OIDC provider](#registering-an-oidc-provider)
 - [Automatic thumbprint fetching](#automatic-thumbprint-fetching)
+- [Private and isolated providers](#private-and-isolated-providers)
 - [Role trust policies](#role-trust-policies)
 - [Exchanging a token for credentials](#exchanging-a-token-for-credentials)
 - [How the token is validated](#how-the-token-is-validated)
@@ -47,7 +48,7 @@ Two steps carry behavior that is specific to this implementation:
 - `AssumeRoleWithWebIdentity` carries no credentials of its own — the ID token *is* the credential. What the service checks, and in which order, is [Validation order](#validation-order).
 - The gateway resolves the session over its [private endpoint](./Standalone-IAM-Setup) to the IAM service, and authorizes each request against the intersection of the role's inline policy and the optional session policy, on top of the usual bucket policy and ACL checks.
 
-The IAM service needs outbound HTTPS to the identity provider: once at enrollment unless auto-fetch is disabled, and on every assume request that misses the JWKS cache. An IdP reachable only on a loopback, RFC 1918, or link-local address cannot be used at all — see [Automatic thumbprint fetching](#automatic-thumbprint-fetching).
+The IAM service needs outbound access to the identity provider: once at enrollment unless auto-fetch is disabled or the provider is plaintext HTTP, and on every assume request that misses the JWKS cache. The secure default requires verified HTTPS at a public address. Explicit endpoint-policy flags support private HTTPS and loopback sidecars; see [Private and isolated providers](#private-and-isolated-providers).
 
 ---
 
@@ -74,15 +75,17 @@ The URL is validated before anything else happens, in this order:
 | Absent or empty | `ValidationError` | `1 validation error detected: Value at 'url' failed to satisfy constraint: Member must not be null` |
 | Longer than 255 characters (measured on the raw URL, `https://` included) | `ValidationError` | `1 validation error detected: Value at 'url' failed to satisfy constraint: Member must have length less than or equal to 255` |
 | No scheme at all, e.g. `example.com` | `ValidationError` | `Invalid Open ID Connect Provider URL` |
-| A scheme other than https, e.g. `http://example.com` | `InvalidInput` | `Invalid Open ID Connect Provider URL. The URL must begin with https://.` |
+| A scheme other than https, e.g. `http://example.com` | `InvalidInput` | `Invalid Open ID Connect Provider URL. The URL must begin with https://.` — HTTP is accepted only with `--oidc-allow-insecure-transport` |
 | Unparseable, or an empty host | `ValidationError` | `Invalid Open ID Connect Provider URL` |
-| Userinfo, a query string, a fragment, or an explicit port | `InvalidInput` | `Invalid Open ID Connect Provider URL.` |
+| Userinfo, a query string, a fragment, or an explicit port | `InvalidInput` | `Invalid Open ID Connect Provider URL.` — an explicit port is accepted only with `--oidc-allow-private-endpoints` |
 | A hostname whose labels are not DNS-legal, e.g. `exa_mple.com` | `InvalidInput` | `Invalid Open ID Connect Provider URL.` |
 
-Note that the last three cases share the message `Invalid Open ID Connect Provider URL.` **with** a trailing period, while the scheme and parse failures use the same words **without** one.
+The userinfo/query/fragment/port and invalid-hostname cases use
+`Invalid Open ID Connect Provider URL.` **with** a trailing period. Scheme
+and parse failures use variants **without** one.
 
 - **A path is allowed.** Only userinfo, query, fragment and an explicit port are rejected. `https://studio.datachain.ai/api` is a legal provider URL.
-- **An IP literal host is accepted** by the URL validator (IPv4 or IPv6), but such a provider will still fail thumbprint auto-fetch and JWKS retrieval if the address is loopback, private, or link-local.
+- **An IP literal host is accepted** by the URL validator (IPv4 or IPv6), but thumbprint auto-fetch and JWKS retrieval reject loopback, private, and link-local addresses unless `--oidc-allow-private-endpoints` is enabled.
 - **A trailing slash is part of the provider's identity.** `https://idp.example.com` and `https://idp.example.com/` are two distinct providers with two distinct ARNs, and a token's `iss` must match the registered form exactly.
 - **The URL is never case-folded.** `https://EXAMPLE.com` and `https://example.com` are different providers.
 
@@ -94,7 +97,9 @@ There is no minimum length, no character-set check, and no de-duplication at cre
 
 ## Thumbprints
 
-Thumbprints are the trust anchor for the later discovery and JWKS fetches, which is what makes an IdP behind a private CA usable.
+By default, thumbprints are a trust anchor for later discovery and JWKS
+fetches, which is what makes an IdP behind a private CA usable. They are
+ignored when `--oidc-allow-insecure-transport` disables TLS authentication.
 
 | Condition | Result |
 |---|---|
@@ -128,16 +133,24 @@ When `CreateOpenIDConnectProvider` is called with `ThumbprintList` **entirely om
 
 1. The host is taken from the provider URL up to the first `/`, so a provider with a path dials only its host.
 2. The hostname is resolved once with a single DNS lookup. A lookup failure, or a lookup that returns no addresses, aborts the fetch.
-3. **SSRF guard.** If *any* resolved address is loopback, RFC 1918 private, link-local unicast, link-local multicast, unspecified, or multicast, the fetch is refused before a connection is attempted. This covers `169.254.169.254` and other cloud metadata endpoints. The guard is mandatory and cannot be turned off.
-4. The service dials the first pre-validated address on **port 443** — hard-coded — never re-resolving the hostname, which closes the DNS-rebinding window. The original hostname is presented via SNI.
-5. The TLS handshake is **fully verified**: the presented chain must validate against the host system's trust store *and* match the provider hostname. This is not an `InsecureSkipVerify` handshake.
+3. **SSRF guard.** If *any* resolved address is loopback, RFC 1918 private, link-local unicast, link-local multicast, unspecified, or multicast, the fetch is refused before a connection is attempted. This covers `169.254.169.254` and other cloud metadata endpoints. `--oidc-allow-private-endpoints` explicitly waives this address check.
+4. The service dials the first pre-validated address on port **443**, or the provider's explicit port when private endpoints are allowed, never re-resolving the hostname. This closes the DNS-rebinding window. The original hostname is presented via SNI.
+5. The TLS handshake is **fully verified** by default: the presented chain must validate against the host system's trust store and match the provider hostname. `--oidc-allow-insecure-transport` disables this verification.
 6. The thumbprint is the SHA-1 hash of the DER bytes of the **last (top-most) certificate in the chain the peer presented** — the intermediate or root CA, not the leaf — hex-encoded and lowercased. Exactly one thumbprint is stored.
 
 The whole operation, DNS included, is bounded by an 8 second timeout.
 
 Step 5 is why the handshake must be verified: the certificate observed here is **persisted as a long-lived trust anchor** and compared against every future JWKS fetch for this provider (see [Discovery and JWKS fetching](#discovery-and-jwks-fetching)), so an unauthenticated handshake would let an active network or DNS attacker pin a chain they control.
 
-The direct consequence is that a private or self-hosted IdP on an internal CA **cannot use auto-fetch**. Any failure — DNS, a disallowed address, a dial error, or a verification failure — is reported identically, with the reason written only to the debug log:
+Without endpoint relaxations, a private or self-hosted IdP on an internal CA
+cannot use auto-fetch. With private endpoints enabled, a private HTTPS IdP
+can use auto-fetch only if its certificate already verifies through the
+IAM host's system trust store. Insecure transport also permits auto-fetch
+from an untrusted HTTPS endpoint, but doing so pins a certificate obtained
+over an unauthenticated connection and provides no security benefit while
+that flag remains enabled.
+
+Any failure — DNS, a disallowed address, a dial error, or a verification failure — is reported identically, with the reason written only to the debug log:
 
 ```
 Code:    OpenIdIdpCommunicationError
@@ -182,6 +195,86 @@ openssl x509 -in "$(ls cert-*.pem | sort -V | tail -1)" -noout -fingerprint -sha
 The value produced this way is byte-identical to what auto-fetch stores. Run it from a host you trust and compare the result against a fingerprint the IdP operator published out of band.
 
 You may register up to five thumbprints, which is how you stage a CA rotation: add the new anchor alongside the old one with `UpdateOpenIDConnectProviderThumbprint` (remembering that it replaces the whole list), then drop the old one once the IdP has switched.
+
+---
+
+# Private and isolated providers
+
+Two `versitygw iam` flags relax the secure public-provider defaults:
+
+```
+   --oidc-allow-private-endpoints   allow OIDC provider URLs that resolve to loopback/private/link-local addresses and that carry an explicit port [$VGW_IAM_OIDC_ALLOW_PRIVATE_ENDPOINTS]
+   --oidc-allow-insecure-transport  allow plaintext http OIDC provider URLs and skip TLS certificate verification for https ones [$VGW_IAM_OIDC_ALLOW_INSECURE_TRANSPORT]
+```
+
+The first flag changes **where** the service may connect, not how TLS is
+authenticated. It allows private, loopback, link-local, unspecified, and
+multicast targets and explicit ports. HTTPS hostname, chain, and registered
+thumbprint checks still apply.
+
+The second changes **how** the provider is authenticated. It permits HTTP
+provider URLs, HTTP discovery/JWKS URLs and redirects, and accepts any
+certificate presented by an HTTPS provider without hostname, CA-chain, or
+thumbprint verification. It does not waive the private-address guard or
+explicit-port restriction, so a loopback sidecar normally needs both flags.
+
+| Deployment | Flags | Thumbprint guidance |
+|---|---|---|
+| Public HTTPS IdP | Neither | Omit to auto-fetch, or supply explicitly |
+| Private HTTPS IdP with public/system-trusted CA | `--oidc-allow-private-endpoints` | Auto-fetch is available |
+| Private HTTPS IdP with internal CA | `--oidc-allow-private-endpoints` | Supply through an independently verified channel |
+| HTTP loopback sidecar | Both | Omit; HTTP presents no certificate and stores an empty list |
+
+For an HTTPS provider with an explicit port:
+
+```bash
+aws --endpoint-url http://127.0.0.1:7070 iam \
+  create-open-id-connect-provider \
+  --url https://spire-oidc.spire.svc.cluster.local:8443 \
+  --client-id-list versitygw \
+  --thumbprint-list '<40-character CA SHA-1 thumbprint>'
+```
+
+For a loopback HTTP sidecar:
+
+```bash
+aws --endpoint-url http://127.0.0.1:7070 iam \
+  create-open-id-connect-provider \
+  --url http://127.0.0.1:8080 \
+  --client-id-list versitygw
+```
+
+The HTTP provider ARN contains the retained scheme:
+
+```
+arn:aws:iam::000000000000:oidc-provider/http://127.0.0.1:8080
+```
+
+Its token `iss` must be exactly `http://127.0.0.1:8080`, and trust-policy
+condition keys use that same full prefix. HTTPS providers continue to use the
+scheme-stripped ARN form.
+
+> [!WARNING]
+> Allowing private endpoints removes the barrier that prevents the IAM
+> process from reaching cloud metadata services and internal control planes.
+> Discovery documents can select a JWKS URI and both responses can redirect,
+> so the relaxation applies beyond the originally registered host. Restrict
+> provider administration, constrain IAM egress to the intended IdP, and
+> explicitly deny metadata addresses such as `169.254.169.254`.
+
+> [!DANGER]
+> Insecure transport disables all cryptographic server authentication,
+> including a configured `ThumbprintList`. An attacker able to intercept or
+> redirect the network path can substitute discovery metadata and signing
+> keys, then mint tokens accepted by the IAM service. Use this mode only for
+> a loopback-bound sidecar in the IAM pod or an equivalently isolated network
+> namespace; private HTTPS is the preferred deployment.
+
+The one-resolution/direct-IP DNS-rebinding defense, 8-second fetch timeout,
+five-redirect cap, 1 MiB body cap, JWKS key limits, cache, and forced-refresh
+rate limit remain active under both flags. See
+[Standalone IAM Setup](./Standalone-IAM-Setup#private-and-isolated-oidc-providers)
+for deployment safeguards and Helm configuration.
 
 ---
 
@@ -354,17 +447,20 @@ The **effective** audience is what the trust policy's `<provider-url>:aud` key h
 
 ## Discovery and JWKS fetching
 
-To verify a signature the service fetches `https://<provider-url>/.well-known/openid-configuration`, then the `jwks_uri` it advertises.
+To verify a signature the service fetches
+`<provider-url>/.well-known/openid-configuration`, then the `jwks_uri` it
+advertises. The provider URL is HTTPS unless insecure transport explicitly
+allowed an HTTP provider.
 
-- The discovery document's `issuer` field must equal `https://<stored provider Url>` **exactly**, trailing slash included. `jwks_uri` must begin with `https://`.
+- The discovery document's `issuer` field must equal the registered provider endpoint **exactly**, including scheme, explicit port, and trailing slash. `jwks_uri` must begin with `https://`, or `http://` when insecure transport is enabled.
 - An empty `keys` array is an error, and so is a key set with more than 100 RSA keys or more than 100 EC keys.
 - **Accepted signature algorithms:** `RS256`, `RS384`, `RS512`, `ES256`, `ES384`, `ES512`. Anything else — `HS*`, `PS*`, `EdDSA`, `none` — is rejected. Accepted JWK types are `RSA` and `EC` on curves `P-256`, `P-384` and `P-521`.
 - **Key selection:** a set with exactly one key is used regardless of `kid` when the token has no `kid`, the key has no `kid`, or they match. Otherwise the key whose `kid` equals the token header's is used.
 - **Caching:** key sets are cached in memory for **5 minutes**, keyed by the issuer URL plus the sorted thumbprint list. The cache is per-process — not shared between replicas, not persisted. Because the thumbprint list is part of the key, changing a provider's thumbprints invalidates its cached JWKS immediately rather than after the normal lifetime.
 - **Deduplication:** concurrent fetches for the same cache key coalesce into a single outbound round trip.
 - **Forced refresh:** an unrecognized `kid` triggers one refresh that bypasses the TTL, but at most once every **30 seconds** per key — otherwise anyone knowing a trusted issuer, audience and role ARN could force an outbound fetch per token, before any authentication. The timestamp is stamped before the fetch is attempted, so a slow or failing issuer is negatively cached too. Within that window the still-cached key set is returned unchanged, and with no cached key material at all the request fails closed.
-- **SSRF-safe HTTP client:** both fetches use a client with an 8 second timeout, at most 5 redirects with every hop required to be `https`, a 1 MiB response body cap, and the same disallowed-address guard as the thumbprint fetch, applied per TCP connection so redirect targets are covered too. A non-200 response is an error.
-- **Thumbprint pinning:** if the provider has thumbprints, the top certificate of the presented chain is SHA-1 hashed and compared case-insensitively against each of them. On a match, that certificate becomes the **sole trust root** and the leaf must chain to it *and* match the requested hostname — a thumbprint match alone is never sufficient, since an attacker could append the non-secret pinned certificate to an unrelated chain. When no thumbprint matches, ordinary hostname and system-CA verification applies. This fallback is what lets a private-CA IdP work at assume time even though it cannot use auto-fetch at enrollment.
+- **SSRF-safe HTTP client:** both fetches use a client with an 8 second timeout, at most 5 redirects, a 1 MiB response body cap, and the same disallowed-address guard as the thumbprint fetch, applied per TCP connection so redirect targets are covered too. Redirects must remain HTTPS unless insecure transport allows HTTP. The private-endpoint flag waives the address check for every connection and redirect target, but DNS is still resolved once per connection and the selected IP is dialed directly. A non-200 response is an error.
+- **Thumbprint pinning:** by default, if the provider has thumbprints, the top certificate of the presented chain is SHA-1 hashed and compared case-insensitively against each of them. On a match, that certificate becomes the **sole trust root** and the leaf must chain to it and match the requested hostname. When no thumbprint matches, ordinary hostname and system-CA verification applies. With insecure transport enabled, all of these checks are skipped, including thumbprint pinning.
 
 ## Token failure modes
 
@@ -482,12 +578,12 @@ Export the returned `AccessKeyId`, `SecretAccessKey` and `SessionToken` as `AWS_
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `OpenIdIdpCommunicationError: Could not connect to https://…` on create | The issuer is unreachable, resolves to a loopback/private/link-local address, or its certificate does not verify against the system trust store | Supply `ThumbprintList` explicitly. An IdP on an RFC 1918 address cannot be used at all — the SSRF guard is not configurable |
+| `OpenIdIdpCommunicationError: Could not connect to https://…` on create | The issuer is unreachable, resolves to a blocked address, or its certificate does not verify against the system trust store | For an intended internal IdP, enable `--oidc-allow-private-endpoints`; if it uses an internal CA, also supply `ThumbprintList` explicitly. Do not use insecure transport merely to bypass a certificate error |
 | `ValidationError: … Value at 'thumbprintList' … Member must not be null` | `--disable-oidc-thumbprint-autofetch` is set and `ThumbprintList` was omitted | Compute the thumbprint with `openssl` and pass it, or unset the flag |
 | `MalformedPolicyDocument: The trust policy trusts shared OpenID Connect provider … without a Condition scoping …` | The provider is on the shared-issuer list and the trust policy has no positive `StringEquals`/`StringLike`/`StringEqualsIgnoreCase` on its tenancy claim | Add the condition. A `StringLike` value of only wildcards does not count |
 | `AccessDenied: Not authorized to perform sts:AssumeRoleWithWebIdentity` | The role does not exist, the `RoleArn` does not match the role's stored ARN exactly (a path difference counts), no federated principal resolves to a registered provider, or a `Deny` matched | Compare `RoleArn` against `GetRole`'s output character for character; confirm the provider ARN in the trust policy still exists with `ListOpenIDConnectProviders` |
 | `InvalidIdentityToken: The web identity token provided could not be validated…` | Issuer mismatch, condition failure, audience not in `ClientIDList`, or a bad signature | Decode the token and compare `iss` to the registered URL exactly (scheme, case and trailing slash all matter), and the effective audience to `ClientIDList` |
-| `InvalidIdentityToken: Couldn't retrieve verification key…` | The discovery document or JWKS could not be fetched: DNS, egress blocking, a non-`https` `jwks_uri`, an `issuer` field that does not equal `https://<stored Url>`, more than 5 redirects, a response over 1 MiB, or over 100 keys of one type | Fetch `https://<issuer>/.well-known/openid-configuration` from the IAM host and check `issuer` and `jwks_uri`. Remember this fetch happens even when auto-fetch is disabled |
+| `InvalidIdentityToken: Couldn't retrieve verification key…` | The discovery document or JWKS could not be fetched: DNS, egress blocking, a blocked private address, a disallowed URL scheme, issuer mismatch, TLS/thumbprint failure, too many redirects, a response over 1 MiB, or over 100 keys of one type | Fetch the discovery URL from the IAM host and compare `issuer` exactly, including scheme and port. For an intended internal IdP, verify the endpoint-policy flags and egress policy; keep TLS verification enabled whenever possible |
 | `InvalidAction: Could not find operation … for version …` | Wrong `Version`: IAM actions need `2010-05-08`, STS actions need `2011-06-15` | Use an SDK, or set `Version` correctly. A missing `Version` is reported as `NO_VERSION_SPECIFIED` |
 | `InvalidAccessKeyId` from the S3 gateway with an `ASIA…` key | No session token was sent | Set `AWS_SESSION_TOKEN`, and include `X-Amz-Security-Token` in `SignedHeaders` for header auth |
 | `InvalidToken: The provided token is malformed or otherwise invalid.` (HTTP 400) | The session token is wrong, or the session expired | Assume the role again |

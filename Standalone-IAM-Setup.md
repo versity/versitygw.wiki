@@ -5,6 +5,7 @@ This page is the configuration reference for the standalone IAM service — the 
 # Table of Contents
 - [Running the service](#running-the-service)
 - [Global options](#global-options)
+- [Private and isolated OIDC providers](#private-and-isolated-oidc-providers)
 - [Storage backends](#storage-backends)
 - [The private endpoint](#the-private-endpoint)
 - [Private protocol versioning](#private-protocol-versioning)
@@ -33,7 +34,20 @@ A minimal invocation needs a root credential, a listen address, and one storage 
 versitygw --port 127.0.0.1:7070 --access user --secret pass iam --dir /var/lib/vgw-iam
 ```
 
-The subcommand's own options are `--dir` and the thirteen `--vault-*` options ([Storage backends](#storage-backends)), the five `--private-*` options ([The private endpoint](#the-private-endpoint)), `--quiet`, and `--disable-oidc-thumbprint-autofetch` (`VGW_IAM_DISABLE_OIDC_THUMBPRINT_AUTOFETCH`), which makes `CreateOpenIDConnectProvider` reject a request that omits `ThumbprintList` instead of fetching the thumbprint over an outbound TLS connection — see [STS and Web Identity](./STS-Web-Identity). Everything else is a global option.
+The subcommand's own options are `--dir` and the thirteen `--vault-*` options
+([Storage backends](#storage-backends)), the five `--private-*` options
+([The private endpoint](#the-private-endpoint)), `--quiet`, and these OIDC
+options:
+
+| Option | Environment variable | Default |
+|---|---|---|
+| `--disable-oidc-thumbprint-autofetch` | `VGW_IAM_DISABLE_OIDC_THUMBPRINT_AUTOFETCH` | `false` |
+| `--oidc-allow-private-endpoints` | `VGW_IAM_OIDC_ALLOW_PRIVATE_ENDPOINTS` | `false` |
+| `--oidc-allow-insecure-transport` | `VGW_IAM_OIDC_ALLOW_INSECURE_TRANSPORT` | `false` |
+
+See [Private and isolated OIDC providers](#private-and-isolated-oidc-providers)
+before enabling either endpoint relaxation. Everything else is a global
+option.
 
 Unless `--quiet` is set, the service prints a banner listing every address it will serve. The banner is printed *before* the listeners bind, so an address that is later rejected — a plain-TCP private endpoint, for example — still appears in it before the process exits with the error.
 
@@ -68,6 +82,110 @@ The IAM service can host the WebUI itself, with the same `--webui*` options as t
 - S3 and admin gateway URLs are **not** auto-detected — the IAM service does not know where your S3 gateways are. Set `--webui-gateways` to pre-fill them.
 - `--webui-s3-prefix` is a gateway-only option and has no effect on the `iam` command.
 - `--webui` without `--cors-allow-origin` forces the CORS origin to `*` and prints `WARNING: WebuiPorts is set but CORSAllowOrigin is not; defaulting to '*'; consider setting it to the WebUI's own origin`.
+
+# Private and isolated OIDC providers
+
+By default, an OIDC provider must use HTTPS, have no explicit port, resolve
+only to publicly routable addresses, and present a certificate that verifies
+by hostname against the system trust store or the provider's registered
+thumbprint. These defaults protect the IAM service from server-side request
+forgery (SSRF) and authenticate the identity provider before its signing keys
+are trusted.
+
+The endpoint policy applies to both outbound phases:
+
+1. the optional certificate-thumbprint handshake during
+   `CreateOpenIDConnectProvider`; and
+2. discovery-document and JWKS retrieval during every
+   `AssumeRoleWithWebIdentity` cache miss.
+
+## Choosing an endpoint policy
+
+| Configuration | Accepted endpoint | TLS and thumbprint behavior | Intended use |
+|---|---|---|---|
+| Default | Public `https://host` on implicit port 443 | Fully verified | Public identity provider |
+| `--oidc-allow-private-endpoints` | HTTPS at private, loopback, link-local, unspecified, or multicast addresses; explicit ports allowed | Still fully verified, including hostname and registered-thumbprint checks | In-cluster or private-network provider with working TLS |
+| `--oidc-allow-insecure-transport` | Plain HTTP is allowed; HTTPS is also accepted without certificate verification | HTTPS hostname, CA-chain, and `ThumbprintList` checks are all disabled | Provider reached over an independently trusted path |
+| Both flags | HTTP or HTTPS at private addresses and explicit ports | No TLS authentication when insecure transport is enabled | Loopback sidecar in the IAM pod |
+
+`--oidc-allow-insecure-transport` does not by itself permit a loopback/private
+address or explicit port. A typical sidecar URL such as
+`http://127.0.0.1:8080` therefore requires **both** flags.
+
+## Private HTTPS example
+
+Use only the private-endpoint relaxation when the provider has a certificate
+for its service hostname:
+
+```bash
+versitygw --port :7070 --access root --secret '<secret>' iam \
+  --dir /var/lib/versitygw/iam \
+  --oidc-allow-private-endpoints
+```
+
+This permits a URL such as
+`https://spire-oidc.spire.svc.cluster.local:8443`. The explicit port becomes
+part of the stored provider URL, provider ARN, token `iss` value, and trust
+policy condition-key prefix, so those values must match it exactly.
+
+If the provider uses an internal CA that is not in the IAM container's system
+trust store, supply `ThumbprintList` explicitly when registering it. That
+thumbprint can authenticate discovery and JWKS TLS connections, but it cannot
+make the enrollment-time auto-fetch handshake trust an unknown CA.
+
+## Loopback sidecar example
+
+For a plaintext discovery provider bound to loopback in the IAM server's own
+pod:
+
+```bash
+versitygw --port :7070 --access root --secret '<secret>' iam \
+  --dir /var/lib/versitygw/iam \
+  --oidc-allow-private-endpoints \
+  --oidc-allow-insecure-transport
+```
+
+A plaintext provider has no TLS certificate, so provider creation stores an
+empty `ThumbprintList` when one is omitted; there is no thumbprint to
+auto-fetch. Its `http://` scheme is retained in the stored URL, ARN, token
+issuer, and trust-policy condition keys, keeping it distinct from an HTTPS
+provider on the same host.
+
+> [!DANGER]
+> `--oidc-allow-insecure-transport` makes the network path the **only**
+> authentication of the identity provider. It allows HTTP discovery, JWKS,
+> and redirects, and for HTTPS it disables hostname validation, CA-chain
+> validation, and registered-thumbprint pinning. Do not use it across a
+> routable cluster or host network. Bind the provider to loopback in the same
+> pod, include only trusted containers in that pod, and prevent untrusted
+> workloads from entering its network namespace.
+
+## SSRF implications
+
+`--oidc-allow-private-endpoints` removes the address-range block for the
+enrollment handshake, discovery document, JWKS URI, and every redirect target.
+It consequently re-enables access to cloud metadata addresses such as
+`169.254.169.254`, loopback services, and other internal control planes.
+
+The DNS-rebinding defense remains: each connection resolves once and dials
+the selected IP directly. Fetches also retain the 8-second timeout,
+five-redirect limit, 1 MiB response limit, and JWKS key-count limits. Those
+controls reduce exposure but do not restore the private-address boundary.
+
+Use these safeguards whenever private endpoints are allowed:
+
+* restrict `CreateOpenIDConnectProvider` and provider updates to trusted IAM
+  administrators;
+* apply egress firewall or Kubernetes NetworkPolicy rules so the IAM process
+  can reach only the intended IdP addresses and ports, explicitly denying
+  metadata and unrelated internal ranges;
+* prefer private HTTPS with explicit thumbprint pinning over insecure
+  transport;
+* scope each role trust policy tightly by audience and subject;
+* monitor provider changes and outbound connection failures.
+
+The detailed URL, thumbprint, redirect, and JWKS behavior is documented in
+[STS and Web Identity](./STS-Web-Identity#private-and-isolated-providers).
 
 ## Global options that are ignored
 
@@ -448,7 +566,7 @@ systemctl start versitygw@iam
 systemctl enable versitygw@iam
 ```
 
-The unit reads `/etc/versitygw.d/%i.conf` as its `EnvironmentFile` and passes no command-line flags, so every setting must be given as an environment variable. The required minimum is `VGW_BACKEND=iam`, `ROOT_ACCESS_KEY_ID`, `ROOT_SECRET_ACCESS_KEY` and exactly one storage backend — `VGW_IAM_DIR`, or the `VGW_IAM_VAULT_*` set. The global-option-before-subcommand ordering rule stated above does not apply here, because there is no command line to order. Options that `example-iam.conf` does not list — `VGW_WEBUI_PORT`, `VGW_LOG_LEVEL`, `VGW_HEALTH`, `VGW_PPROF` — still take effect if you add them to the file.
+The unit reads `/etc/versitygw.d/%i.conf` as its `EnvironmentFile` and passes no command-line flags, so every setting must be given as an environment variable. The required minimum is `VGW_BACKEND=iam`, `ROOT_ACCESS_KEY_ID`, `ROOT_SECRET_ACCESS_KEY` and exactly one storage backend — `VGW_IAM_DIR`, or the `VGW_IAM_VAULT_*` set. The global-option-before-subcommand ordering rule stated above does not apply here, because there is no command line to order. The shipped example also includes the three `VGW_IAM_*OIDC*` settings, commented out and defaulting to the secure posture. Options that `example-iam.conf` does not list — `VGW_WEBUI_PORT`, `VGW_LOG_LEVEL`, `VGW_HEALTH`, `VGW_PPROF` — still take effect if you add them to the file.
 
 Two operational details:
 

@@ -321,6 +321,9 @@ The chart's [`values.yaml`](https://github.com/versity/versitygw/blob/main/chart
 | `iamServer.quiet` | `false` | Sets `VGW_QUIET=true`, silencing stdout request logging |
 | `iamServer.logLevel` | `silent` | `silent`, `debug` or `unsafe`. `VGW_LOG_LEVEL` is emitted only when it is not `silent` |
 | `iamServer.disableOidcThumbprintAutofetch` | `false` | Sets `VGW_IAM_DISABLE_OIDC_THUMBPRINT_AUTOFETCH=true`, rejecting `CreateOpenIDConnectProvider` calls that omit `ThumbprintList` instead of fetching the thumbprint over an outbound TLS connection |
+| `iamServer.oidc.disableThumbprintAutofetch` | `false` | Preferred replacement for `iamServer.disableOidcThumbprintAutofetch`; the legacy key remains supported |
+| `iamServer.oidc.allowPrivateEndpoints` | `false` | Permits OIDC URLs resolving to private/loopback/link-local addresses and explicit ports while retaining TLS verification. Also permits metadata/internal SSRF targets, so pair it with restricted IAM administration and egress policy |
+| `iamServer.oidc.allowInsecureTransport` | `false` | Permits HTTP and disables HTTPS hostname, CA-chain, and thumbprint verification. Intended only for a loopback sidecar; private/loopback URLs also require `allowPrivateEndpoints` |
 | `iamServer.corsAllowOrigin` | `""` | Sets `VGW_CORS_ALLOW_ORIGIN`. Required before any browser — including the WebUI, which is served from another origin — can call the IAM API |
 | `iamServer.tls.enabled` | `false` | Serve the public API over HTTPS. Mounts the Secret at `/certs`, sets `VGW_CERT`/`VGW_KEY`, and flips the readiness probe to `scheme: HTTPS` |
 | `iamServer.tls.secretName` | `""` | Secret containing `tls.crt` and `tls.key`. Required when `tls.enabled`. There is no cert-manager automation for the public listener — bring your own |
@@ -338,6 +341,31 @@ The chart's [`values.yaml`](https://github.com/versity/versitygw/blob/main/chart
 | `iamServer.deploymentAnnotations` | `{}` | Annotations on the Deployment — the hook for a Secret-reloader controller |
 
 The `iamServer.storage.vault.*` keys are a 1:1 rename of the `--vault-*` flags documented under [Standalone IAM setup](./Standalone-IAM-Setup). Two are chart-only: `existingSecret` supplies Vault auth material under the recognized keys `roleSecret` and `rootToken`, and `tlsExistingSecret` supplies Vault TLS material under `serverCert`, `clientCert` and `clientCertKey`. Every one of those key references is marked optional, so supply only what your auth method needs, and a literal PEM value in `storage.vault.serverCert` / `clientCert` / `clientCertKey` overrides the corresponding Secret key.
+
+For a private HTTPS provider, keep transport verification enabled:
+
+```yaml
+iamServer:
+  oidc:
+    allowPrivateEndpoints: true
+    allowInsecureTransport: false
+```
+
+For a plaintext provider bound to loopback as a sidecar in the IAM pod, both
+relaxations are required:
+
+```yaml
+iamServer:
+  oidc:
+    allowPrivateEndpoints: true
+    allowInsecureTransport: true
+```
+
+The IAM NetworkPolicy allows all egress by default. When private OIDC
+endpoints are enabled, replace that broad egress with rules limited to the
+provider's addresses and ports and deny cloud metadata endpoints. See
+[Standalone IAM setup](./Standalone-IAM-Setup#private-and-isolated-oidc-providers)
+for the complete TLS and SSRF implications.
 
 Three things the chart deliberately does not offer for the IAM pod:
 
