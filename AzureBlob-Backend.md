@@ -1,7 +1,5 @@
 The Azure backend stores S3 objects within [Azure Blob Storage](https://azure.microsoft.com/en-us/products/storage/blobs).
 
-🧪 The `azure` backend is currently experimental
-
 # Command
 ```
 versitygw [global options] azure [command options]
