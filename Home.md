@@ -69,5 +69,4 @@ for questions and
 bugs and feature requests.
 
 # WebGUI / System Management / Object Explorer
-Simple and intuitive WebGUI<br>
 ![admin-explorer](https://github.com/user-attachments/assets/e99db171-2c72-4d0f-8c8d-480a56e1c8a1)
