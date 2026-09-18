@@ -1,11 +1,13 @@
-`vgwrdma` is a `versitygw`-based service that exposes a standard S3 API but
-accelerates PUT/GET object bodies with RDMA, using NVIDIA's cuObject protocol
-instead of transferring data through the normal HTTP body. A cuObject-aware
-client (the NVIDIA `libcuobjclient` SDK, or this repo's own `cuobjclient`
-package used by `cuobjtest`) registers a GPU or host memory buffer, encodes it
-into an RDMA descriptor token, and sends a normal S3 request with the token in
-a header. The gateway RDMA READs (PUT) or RDMA WRITEs (GET) directly against
-that registered buffer, so object bytes never traverse the HTTP connection.
+`vgwrdma` is a `versitygw`-based service that exposes a standard S3 API and
+accelerates PUT/GET object bodies with RDMA. It supports NVIDIA's cuObject
+protocol and the ROCm hipObject RC v2 protocol, which transfer object data
+through RDMA instead of the normal HTTP body. The NVIDIA cuObject path uses a
+cuObject-aware client, such as NVIDIA's `libcuobjclient` SDK or this repo's
+`cuobjclient` package, to register a GPU or host memory buffer and send an RDMA
+descriptor token in a normal S3 request. The hipObject RC v2 path uses a
+prepare/ready/cancel control flow and RDMA staging resources. In both paths,
+the gateway transfers object data directly through RDMA, so object bytes do
+not traverse the HTTP connection.
 
 ## Hardware setup
 
