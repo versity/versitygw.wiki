@@ -9,7 +9,7 @@ To enable versioning in versitygw, specify the directory to store all non-curren
 ```
    --versioning-dir value     the directory path to enable bucket versioning
 ```
-Versioning support is currently experimental. To enable versioning, supply a top level directory separate from the posix gateway root directory with the `--versioning-dir` option. This will enable a shadow namespace to store non-current versions of objects.
+To enable versioning, supply a top level directory separate from the posix gateway root directory with the `--versioning-dir` option. This will enable a shadow namespace to store non-current versions of objects.
 ***
 
 ## Example of versioning workflow and whats happening behind the scenes
