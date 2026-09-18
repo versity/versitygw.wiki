@@ -15,8 +15,8 @@ environment variables to `true`, for example `VGW_QUIET=true`.
 - [Socket permissions and health checks](#socket-permissions-and-health-checks)
 - [Event notifications](#event-notifications)
 - [IAM backends](#iam-backends)
-  - [Internal file backend](#internal-file-backend)
   - [Standalone IAM service backend](#standalone-iam-service-backend)
+  - [Internal file backend](#internal-file-backend)
   - [LDAP backend](#ldap-backend)
   - [HashiCorp Vault backend](#hashicorp-vault-backend)
   - [S3-backed IAM](#s3-backed-iam)
@@ -29,7 +29,6 @@ environment variables to `true`, for example `VGW_QUIET=true`.
 
 ## Version information
 
-***
 ```
    --version, -v           list versitygw version (default: false)
 ```
@@ -43,7 +42,6 @@ BuildTime: 2023-05-29_05:16:34AM
 
 ## Core gateway configuration
 
-***
 ```
    --port value, -p value  gateway listen address: <ip>:<port>, :<port>, /path/to/socket for file-backed UNIX sockets, or @name for Linux abstract namespace sockets (can be specified multiple times for listening on multiple addresses) (default: ":7070") [$VGW_PORT]
 ```
@@ -68,7 +66,6 @@ The `--max-connections` option limits the total number of concurrent TCP connect
 
 ## WebUI and static website endpoints
 
-***
 ```
    --webui value                           enable WebUI server on the specified listen address (e.g. ':7071', '127.0.0.1:7071', 'localhost:7071', '/run/vgw/webui.sock'; supports the same UNIX socket forms as --port; can be specified multiple times for listening on multiple addresses; disabled when omitted) [$VGW_WEBUI_PORT]
    --webui-cert value                      TLS cert file for WebUI (defaults to --cert value when WebUI is enabled) [$VGW_WEBUI_CERT]
@@ -120,7 +117,6 @@ This option applies to the `versitygw iam` command as well, where it governs the
 
 ## TLS and admin listeners
 
-***
 ```
    --cert value            TLS cert file [$VGW_CERT]
    --key value             TLS key file [$VGW_KEY]
@@ -144,7 +140,6 @@ These options apply the same connection and in-flight request limits as `--max-c
 
 ## Addressing and access behavior
 
-***
 ```
    --virtual-domain value, --vd value      enables the virtual host style bucket addressing with the specified arg as the base domain [$VGW_VIRTUAL_DOMAIN]
 ```
@@ -164,7 +159,6 @@ The `--disable-acl` option disables all bucket ACL (Access Control List) process
 
 ## Request and audit logging
 
-***
 ```
    --quiet, -q                             silence stdout request logging output (default: false) [$VGW_QUIET]
 ```
@@ -187,7 +181,6 @@ The log-webhook-url is optional. When defined, the server sends S3 access log en
 
 ## Socket permissions and health checks
 
-***
 ```
    --socket-perm value                     file permissions for file-backed UNIX domain sockets (octal, e.g. '0660'); ignored for TCP/IP and abstract namespace sockets [$VGW_SOCKET_PERM]
 ```
@@ -201,7 +194,6 @@ The health option specifies a health check endpoint often used for load balancer
 
 ## Event notifications
 
-***
 ```
    --event-kafka-url value, --eku value    kafka server url to send the bucket notifications. [$VGW_EVENT_KAFKA_URL]
    --event-kafka-topic value, --ekt value  kafka server pub-sub topic to send the bucket notifications to [$VGW_EVENT_KAFKA_TOPIC]
@@ -354,7 +346,6 @@ The IAM cache is intended to ease the load on the IAM service and increase the G
 
 ## S3 behavior and limits
 
-***
 ```
    --readonly                                      allow only read operations across all the gateway (default: false) [$VGW_READ_ONLY]
 ```
@@ -373,7 +364,6 @@ The `--mp-max-parts` option sets the maximum number of parts allowed in a multip
 
 ## Metrics
 
-***
 ```
    --metrics-service-name value, --msn value       service name tag for metrics, hostname if blank [$VGW_METRICS_SERVICE_NAME]
 ```
@@ -391,7 +381,6 @@ Setting metrics-dogstatsd-servers enables sending DataDog DogStatsD StatsD metri
 
 ## Debugging, profiling, and connections
 
-***
 ```
    --log-level value         debug logger verbosity: "silent" (default, no debug output), "debug" (full request/response logging with secrets and tokens masked), or "unsafe" (full logging with NO masking -- prints access keys, secrets, session tokens, and signatures in the clear; only use for local troubleshooting, never in production) (default: "silent") [$VGW_LOG_LEVEL]
    --debug                   enable debug output (deprecated: use --log-level=debug for finer-grained control) (default: false) [$VGW_DEBUG]
@@ -412,7 +401,6 @@ The keep-alive option enables HTTP keep-alive connections. By default, the gatew
 
 ## Command placement and standalone IAM
 
-***
 ```
    --help, -h              show help
 ```
