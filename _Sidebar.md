@@ -10,6 +10,7 @@
     * [Troubleshooting](./Troubleshooting)
     * [TLS](./TLS)
     * [Virtual Host Addressing](./VHost)
+    * [Static Website Hosting](./Static-Website-Hosting)
     * HA/Load Balancing
       * [Load Balancing](./Load-Balancing)
       * [HealthCheck](./HealthCheck)

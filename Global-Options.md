@@ -70,6 +70,10 @@ The `--website` option enables a static website hosting endpoint on one or more 
 The `--website-domain` option controls virtual-host bucket mapping for the website endpoint. With `--website-domain example.com`, requests for `blog.example.com` serve bucket `blog`, and requests for `example.com` serve bucket `example.com`. If `--website-domain` is omitted, the full request hostname is used as the bucket name (catch-all mode for FQDN-named buckets). The `--website` usage text describes `--website-domain` as required, but the gateway does not enforce it at startup: with `--website` set and `--website-domain` empty the website endpoint starts in catch-all mode and prints `initializing website endpoint (catch-all)`.
 
 The `--website-cert` and `--website-key` options configure TLS specifically for the website endpoint. When website hosting is enabled and these are not set, they default to `--cert` and `--key`. Use `--website-no-tls` to force plaintext HTTP on the website endpoint even if TLS is configured for the main gateway.
+
+See [Static Website Hosting](./Static-Website-Hosting) for DNS and TLS setup,
+public-read policy requirements, website configuration examples, redirects,
+error documents, and CORS behavior.
 ***
 ```
    --cors-allow-origin value               default CORS Access-Control-Allow-Origin value (applied when no bucket CORS configuration exists, for admin APIs, and for the standalone IAM API); required on the 'iam' command before a browser-based WebUI on another origin can reach it [$VGW_CORS_ALLOW_ORIGIN]

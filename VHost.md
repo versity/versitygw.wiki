@@ -67,6 +67,12 @@ In path-style access:
 * No DNS configuration is required.
 * Compatible with most clients and SDKs without additional setup.
 
+Virtual host-style S3 API access is separate from the dedicated
+[Static Website Hosting](./Static-Website-Hosting) endpoint. The S3 endpoint
+accepts authenticated API operations, while the website endpoint provides
+anonymous `GET`, `HEAD`, and `OPTIONS` access with index documents, custom
+errors, and redirects.
+
 ***
 
 ## References
