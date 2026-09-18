@@ -1,17 +1,41 @@
 # S3 RDMA Overview
 
-versitygw ships an optional RDMA-accelerated gateway binary, `vgwrdma`, that exposes the same S3 API as the standard gateway but moves object data over an RDMA fabric instead of through the HTTP body. The target worklaod is lower latency and higher throughput for large object transfers in HPC, AI/ML, and data-intensive workloads where the client and storage server are connected by a high-speed RDMA fabric such as RoCE or InfiniBand.
+versitygw ships an optional RDMA-accelerated gateway binary, `vgwrdma`, that exposes the same S3 API as the standard gateway but moves object data over an RDMA fabric instead of through the HTTP body. The target workload is lower latency and higher throughput for large object transfers in HPC, AI/ML, and data-intensive workloads where the client and storage server are connected by a high-speed RDMA fabric such as RoCE or InfiniBand.
 
 ## Key concepts
 
 ### RDMA (Remote Direct Memory Access)
-RDMA lets a NIC transfer data directly between the memory of two machines without involving the CPU or the OS kernel on either end. Eliminating the kernel networking stack removes the per-byte copy overhead and interrupt latency that cap ordinary TCP/IP throughput. RDMA fabrics (InfiniBand, RoCE) routinely sustain very high performace per port.
+RDMA lets a NIC transfer data directly between the memory of two machines without involving the CPU or the OS kernel on either end. Eliminating the kernel networking stack removes the per-byte copy overhead and interrupt latency that cap ordinary TCP/IP throughput. RDMA fabrics (InfiniBand, RoCE) routinely sustain very high performance per port.
 
 ### GPUDirect Storage
 NVIDIA GPUDirect Storage (GDS) extends RDMA to GPU memory. Normally, data read from a storage device must first land in host (CPU) memory and then be copied to the GPU. With GDS, the NIC DMA-engines data directly into GPU DRAM, eliminating the host memory staging copy. This is the key enabler for applications that load training datasets or inference inputs straight into the GPU.
 
-### NVIDIA cuObject
-cuObject is the NVIDIA library protocol that ties GPUDirect Storage to an S3-style API. A cuObject-aware client registers a GPU (or host) memory buffer with the RDMA subsystem, encodes the resulting registration as a descriptor token, and includes that token in a standard S3 request header. The gateway reads the token, connects directly to the client's registered buffer, and performs the RDMA transfer there. The object bytes never appear in the HTTP body at all, instead are transferred in a separate RDMA session. `vgwrdma` implements the server side of this protocol via the `libcuobjserver` vendor library.
+### NVIDIA cuObject and hipobj RC v2
+`vgwrdma` supports two RDMA protocols:
+
+| Data plane | Enablement | Control flow | Server implementation |
+|---|---|---|---|
+| cuObject v1 | `--rdma-ip <address>` | A cuObject descriptor is carried on the normal S3 PUT/GET request. The server opens a separate DC RDMA listener on `--rdma-port`. | NVIDIA `libcuobjserver` **2.0.0** |
+| hipobj-rc-v2 | `--rdma-rc-enable` | The client uses authenticated `PREPARE`, `READY`, and `CANCEL` requests under `/.hipobj-rc/` on the normal S3 listener. The transfer uses RC queue pairs managed by the in-tree session server. | versitygw RC session server plus libibverbs/mlx5 |
+
+The modes are independent. Enable either one or both; `--rdma-ip` is not
+required for v2, and `--rdma-rc-enable` does not start the legacy
+`--rdma-port` listener. Both paths authenticate and authorize the logical S3
+operation and then move the object bytes outside the HTTP body. Standard S3
+clients continue to use the HTTP data path.
+
+The v1 path is NVIDIA cuObject's descriptor-token protocol. A cuObject-aware
+client registers a GPU (or host) memory buffer, encodes the registration as a
+token, and includes it in a standard S3 request header. The gateway implements
+the server side through the vendor `libcuobjserver` library.
+
+The v2 path is a two-phase session protocol. `PREPARE` authorizes the target
+and creates a bounded server session, `READY` supplies the client memory
+registration and executes the transfer, and `CANCEL` tears down an abandoned
+session. Every phase is SigV4-authenticated; `READY` and `CANCEL` must use the
+same principal that created the session. The client-side implementation and
+protocol integration are available in the
+[ROCm hipObject repository](https://github.com/ROCm/hipObject).
 
 ## When to use `vgwrdma`
 
@@ -26,10 +50,31 @@ The RDMA path is only activated when the client sends a cuObject descriptor head
 
 ## How it fits into versitygw
 
-`vgwrdma` is built from the same codebase as the standard `versitygw` binary and supports all the same storage backends (POSIX, S3 proxy, ScoutFS, etc.) and S3 API operations. It adds a second listener port (`--rdma-port`) dedicated to the RDMA fabric and wraps the chosen backend with `cubackend.CuServer`, which intercepts `PutObject`/`GetObject` calls that carry a cuObject token and performs the RDMA transfer instead of reading from or writing to the HTTP connection.
+`vgwrdma` is built from the same codebase as the standard `versitygw` binary
+and supports the same storage backends. The legacy v1 mode wraps the selected
+backend with `cubackend.CuServer`. The v2 mode mounts its control routes on the
+S3 server and manages staging buffers, queue pairs, session ownership,
+timeouts, and transfer completion separately. Both currently accelerate
+logical `PutObject` and `GetObject` operations.
+
+Completed v2 transfers are published into the normal operational services as
+logical `PutObject`/`GetObject` activity rather than as control-route traffic:
+
+* access logs include the bucket, object, outcome, and transferred byte count;
+* request metrics use the normal `PutObject`/`GetObject` action and bucket tag;
+* a committed v2 PUT emits the configured object-created event.
+
+The publication occurs once per session, including sessions that fail or
+expire. Authentication and validation failures that happen before a session
+exists are also reported. See [RDMA Operations](./RDMA-Operations).
+
+When v2 and `--admin-port` are both enabled, the signed
+`GET /rc-sessions` admin endpoint returns a point-in-time snapshot of live RC
+sessions. It is intended for diagnosis and capacity planning; it is not a
+historical transfer log.
 
 ## Architecture
-The RDMA enabled gateway is designed to add an S3 RDMA service in front of any exisitng storage system. The RDMA transfers happen between client and `vgwrdma` memory. The gateway service accesses data in the backend storage system through the standard implementation for that system. This means that it is more likely to benefit client systems that bottleneck on CPU memory copy data transfers. Overall performance is still primarily determined by backend storage system capability.
+The RDMA enabled gateway is designed to add an S3 RDMA service in front of any existing storage system. The RDMA transfers happen between client and `vgwrdma` memory. The gateway service accesses data in the backend storage system through the standard implementation for that system. This means that it is more likely to benefit client systems that bottleneck on CPU memory copy data transfers. Overall performance is still primarily determined by backend storage system capability.
 
 ## Host-memory path (no GPU required)
 A host-memory build (`cuobjclient_host` tag) uses ordinary libibverbs to register host RAM instead of GPU memory. This is useful for benchmarking the gateway and RDMA fabric on machines without a GPU, and for any workload that wants high-throughput object transfers without GPU involvement.
@@ -38,4 +83,5 @@ A host-memory build (`cuobjclient_host` tag) uses ordinary libibverbs to registe
 
 * [User Guide](./RDMA-User) — hardware requirements, building, running the gateway, and the `cuobjtest` benchmark client
 * [Developer Docs](./RDMA-Devel) — package layout, internal architecture, and how to extend or integrate the RDMA path
+* [ROCm hipObject](https://github.com/ROCm/hipObject) — client-side implementation of the hipobj-rc-v2 protocol
 * [NVIDIA cuObject: Accelerated CUDA libraries for Object Storage](https://docs.nvidia.com/gpudirect-storage/cuobject/index.html)

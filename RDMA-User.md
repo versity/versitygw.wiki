@@ -30,7 +30,7 @@ that registered buffer, so object bytes never traverse the HTTP connection.
 | Role   | OS/Kernel                                    | RDMA/software stack                                  |
 |--------|-----------------------------------------------|-------------------------------------------------------|
 | Client | Rocky Linux 9, kernel `5.14.0-687.15.1.el9_8.x86_64` (required for `nvidia-peermem` compatibility) | `doca-ofed-3.4.0-085000.x86_64` + `libcuobjclient-13-3-1.2.0.68-1.x86_64` |
-| Server | Rocky Linux 9, kernel `5.14.0-687.17.1.el9_8.x86_64` | `cuobjserver-1.2.0-1.x86_64` |
+| Server | Rocky Linux 9, kernel `5.14.0-687.17.1.el9_8.x86_64` | `cuobjserver-2.0.0`, `libcuobjserver-2.0.0`, and `libcuobjserver-devel-2.0.0` |
 
 Both sides connected via Mellanox Technologies MT28908 Family [ConnectX-6],
 100G, RDMA over Converged Ethernet (RoCE).
@@ -45,7 +45,7 @@ was also required for the GPUdirect support on the client.
 ## Building
 
 ```
-# gateway binary (requires libcuobjserver + headers, see Makefile RDMA vars)
+# gateway binary (requires libcuobjserver 2.0.0 + headers)
 make vgwrdma
 
 # example client, GPU-backed (requires CUDA + libcuobjclient)
@@ -60,17 +60,25 @@ Docker-based builders that bundle the required toolchains are available as
 `make cuobjtest-host-docker` (see `build/vgwrdma-builder`,
 `build/cuobjtest-gpu-builder`, `build/cuobjtest-host-builder`).
 
+The server-side CUDA/cuObject dependency is now version **2.0.0**. Install the
+matching packages `cuobjserver-2.0.0`, `libcuobjserver-2.0.0`, and
+`libcuobjserver-devel-2.0.0`; mixing the old 1.x library or headers with the
+current wrapper is unsupported.
+
 ## Running the gateway
 
+### cuObject v1
+
 ```
-./vgwrdma posix /path/to/storage \
+./vgwrdma \
   --rdma-ip 192.168.100.10 --rdma-port 19100 \
-  --access admin --secret <secret>
+  --access admin --secret <secret> \
+  posix /path/to/storage
 ```
 
-`--rdma-ip` is required to start `vgwrdma`; it enables the `cubackend.CuServer`
-wrapper and the `cumiddleware` RDMA header parsing on the S3 listener. Key
-flags:
+`--rdma-ip` enables the legacy cuObject v1 data plane, the
+`cubackend.CuServer` wrapper, and cuObject header parsing on the S3 listener.
+Key v1 flags:
 
 - `--rdma-port` (default `19100`) — RDMA listener port.
 - `--pool-buf-size` / `--pool-buf-count` (default `1GiB` × `4`) — size and
@@ -80,6 +88,62 @@ flags:
 - `--rdma-dc-key`, `--rdma-num-dcis`, `--rdma-cq-depth`, `--rdma-retry-count`
   — RDMA DC connection tunables; see `rdma.RDMATunables` for the full set and
   library defaults.
+
+### hipobj RC v2
+
+```
+./vgwrdma \
+  --rdma-rc-enable \
+  --rc-gid-hint 192.168.100 \
+  --admin-port :7071 \
+  --access admin --secret <secret> \
+  posix /path/to/storage
+```
+
+`--rdma-rc-enable` enables the hipobj-rc-v2 data plane independently of
+`--rdma-ip`. It exposes the signed `/.hipobj-rc/prepare`,
+`/.hipobj-rc/ready`, and `/.hipobj-rc/cancel` control routes on the normal S3
+listener. It does not use `--rdma-port`, the v1 buffer pool, or the v1 DC
+tunables. `--rc-gid-hint` selects the verbs device by dotted GID prefix; when
+omitted, the first suitable device is used.
+
+The corresponding client-side implementation is maintained in the
+[ROCm hipObject repository](https://github.com/ROCm/hipObject). Use that
+project for the client setup and integration that drives the v2
+`PREPARE`/`READY`/`CANCEL` interaction documented here.
+
+You can enable v1 and v2 together by specifying both `--rdma-ip` and
+`--rdma-rc-enable`. At least one must be selected for a gateway backend
+command; otherwise `vgwrdma` exits with `either --rdma-ip or
+--rdma-rc-enable is required`.
+
+#### RC v2 resource limits
+
+The global limits bound the entire process. The per-principal limits prevent
+one authenticated access key from consuming all RC capacity.
+
+| Flag | Environment variable | Default | Purpose |
+|---|---|---:|---|
+| `--rdma-rc-max-sessions` | `VGW_RDMA_RC_MAX_SESSIONS` | 1024 | Maximum concurrent v2 sessions |
+| `--rdma-rc-max-user-sessions` | `VGW_RDMA_RC_MAX_USER_SESSIONS` | 64 | Concurrent sessions per principal |
+| `--rdma-rc-max-staging-bytes` | `VGW_RDMA_RC_MAX_STAGING_BYTES` | 4294967296 (4 GiB) | Total staging-buffer budget |
+| `--rdma-rc-max-user-staging-bytes` | `VGW_RDMA_RC_MAX_USER_STAGING_BYTES` | 1073741824 (1 GiB) | Staging-buffer budget per principal |
+| `--rdma-rc-max-qps` | `VGW_RDMA_RC_MAX_QPS` | 1024 | Total queue-pair limit |
+| `--rdma-rc-max-user-qps` | `VGW_RDMA_RC_MAX_USER_QPS` | 16 | Queue-pair limit per principal |
+| `--rdma-rc-max-ready-slots` | `VGW_RDMA_RC_MAX_READY_SLOTS` | 64 | Concurrent READY transfers |
+| `--rdma-rc-prep-timeout-ms` | `VGW_RDMA_RC_PREP_TIMEOUT_MS` | 100000 | Time a prepared session may wait for READY |
+| `--rdma-rc-exec-timeout-ms` | `VGW_RDMA_RC_EXEC_TIMEOUT_MS` | 30000 | Maximum READY transfer time |
+
+A request that exceeds an admission limit receives HTTP 429 with
+`RdmaResourceLimit`. An expired session is removed automatically. Set budgets
+from the memory available for staging, expected transfer concurrency, and the
+number of mutually untrusted principals rather than raising every limit
+together.
+
+### Operations and live sessions
+
+See [RDMA Operations](./RDMA-Operations) for RC v2 access logging, metrics,
+event notifications, native diagnostics, and the live-session admin endpoint.
 
 ## cuobjtest: example client
 

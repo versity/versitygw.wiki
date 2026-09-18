@@ -1,8 +1,9 @@
 ## Components
 
 - `cmd/vgwrdma`: the gateway binary. Adds `--rdma-*` flags on top of the
-  standard `versitygw` flags and wires `cubackend.CuServer` in front of the
-  chosen storage backend when `--rdma-ip` is set.
+  standard `versitygw` flags. `--rdma-ip` wires the cuObject v1 decorator;
+  `--rdma-rc-enable` starts the independent hipobj-rc-v2 session server and
+  mounts its control routes.
 - `cubackend`: `CuServer`, a `backend.Backend` decorator. Delegates every S3
   operation to the wrapped backend except `PutObject`/`GetObject`, which use
   RDMA transfers when the request carries a cuObject descriptor.
@@ -10,9 +11,14 @@
   (`X-Amz-Rdma-Token`, or the legacy 3-header scheme used by this repo's own
   test tooling) and stashes the descriptor/size/remote address on the
   request context for `cubackend` to pick up.
-- `rdma`: cgo bindings to `libcuobjserver` (the vendor library implementing
-  the RDMA DC protocol server side). Builds only on `linux/amd64` with cgo;
-  a stub implementation on other platforms lets the rest of the tree build.
+- `rdma`: cgo bindings to `libcuobjserver` 2.0.0 for the cuObject v1 DC data
+  plane, plus RC v2 support packages. RDMA builds only on `linux/amd64` with
+  cgo; stubs on other platforms let the rest of the tree build.
+- `rdma/rcserver`: Go bindings and lifecycle management for the in-tree
+  hipobj-rc-v2 native session server.
+- `rdma/rcroutes`: authenticated `PREPARE`, `READY`, and `CANCEL` routes,
+  authorization, backend staging/commit, operational publication, and the
+  live-session admin snapshot.
 - `rdma/bufferpool`: a fixed pool of pre-allocated, pre-registered RDMA
   buffers so `CuServer` doesn't pay allocation/registration cost per request.
 - `cuwrapper`: small C++ shims (`cuobjserver_wrapper`, `cuobjclient_wrapper`,
@@ -24,6 +30,55 @@
   (`session_host_linux.go`, `cuobjclient_host` build tag) using
   `rdma/hostclient` for RDMA-capable machines with no GPU.
 - `cmd/cuobjtest`: example/benchmark client, see below.
+
+## v1 and v2 architecture
+
+The two modes share the gateway, IAM service, backend, and operational sinks,
+but not their wire protocol or resource controls.
+
+### cuObject v1
+
+`--rdma-ip` wraps the backend with `cubackend.CuServer`. `cumiddleware`
+extracts the descriptor from the S3 request, and the wrapper calls NVIDIA
+`libcuobjserver` to transfer through the DC listener on `--rdma-port`. The
+current build requires matching `cuobjserver-2.0.0`,
+`libcuobjserver-2.0.0`, and `libcuobjserver-devel-2.0.0` packages.
+
+### hipobj RC v2
+
+`--rdma-rc-enable` creates `rcserver.RCSvc` and mounts three SigV4-authenticated
+routes on the S3 listener:
+
+1. `POST /.hipobj-rc/prepare` validates and authorizes the logical GET/PUT,
+   allocates a session, and stages GET data.
+2. `POST /.hipobj-rc/ready` re-authenticates and re-authorizes the same
+   principal, accepts the client QP/MR details, and runs the transfer.
+3. `POST /.hipobj-rc/cancel` lets the owning principal tear down a prepared
+   session.
+
+The RC server owns session, QP/CQ/MR, timeout, and reaping lifetimes. The
+backend remains on the Go side: PREPARE reads a GET into staging, while PUT
+completion publishes staged data to the backend. The v2 mode does not depend
+on `--rdma-ip`, `cubackend.CuServer`, the v1 buffer pool, or the DC listener.
+The matching client-side implementation lives in
+[ROCm hipObject](https://github.com/ROCm/hipObject); consult that repository
+when developing or debugging the client half of the protocol.
+
+`rdma/rcroutes` tracks each accepted logical operation until the native
+terminal callback. It publishes exactly one normalized result to the standard
+access logger and metrics manager, and emits the object-created event for a
+committed PUT. Publication is drained before the sinks and backend close.
+Pre-session authentication/header failures are bounded separately so a
+blocked sink cannot create an unbounded shutdown backlog.
+
+When the admin server is configured, `GET /rc-sessions` calls
+`RCSvc.SessionsSnapshot` and renders each session's ID, operation, target,
+state, reap status, age, and staging bytes. The route uses the same SigV4 and
+admin-role checks as other admin routes and exists only while v2 is enabled.
+See [RDMA Operations](./RDMA-Operations) for the external behavior.
+
+See the [User Guide](./RDMA-User#hipobj-rc-v2) for all resource-limit flags
+and defaults.
 
 ## cuobjclient (Go client SDK)
 
