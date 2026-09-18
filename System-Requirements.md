@@ -1,5 +1,3 @@
-# VersityGW System Requirements
-
 VersityGW is built and tested on Linux, macOS, BSD, and Windows. The exact
 backend features available can vary by operating system and filesystem, so
 validate the selected backend and workload on the target platform before
