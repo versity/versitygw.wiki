@@ -7,7 +7,7 @@ Bucket policies, identity policies attached to an IAM user or role, and role tru
 | | Bucket policy | Identity policy | Role trust policy |
 |---|---|---|---|
 | Operator names validated at write time | yes | yes | yes |
-| Condition **keys** validated at write time | yes — a fixed catalogue of 15 keys | no — any key name is accepted | no — any key name is accepted |
+| Condition **keys** validated at write time | yes — a fixed catalogue of 17 keys | no — any key name is accepted | no — any key name is accepted |
 | Condition **values** validated at write time | only `aws:SourceIp`, which must be an IP or CIDR | no | no |
 | Default `Version` when the element is omitted | `2008-10-17` | empty (neither version) | empty (neither version) |
 
@@ -104,7 +104,7 @@ There is no MFA concept in the gateway, no VPC concept, no region concept, and n
 
 ### Keys available in bucket policies
 
-A bucket policy's `Condition` is evaluated entirely on the S3 gateway, against a context built from the HTTP request. `PutBucketPolicy` accepts exactly 15 key names — anything else is rejected with `MalformedPolicy` / `Policy has an invalid condition key` — and of those 15, **11 are ever populated**.
+A bucket policy's `Condition` is evaluated entirely on the S3 gateway, against a context built from the HTTP request. `PutBucketPolicy` accepts exactly 17 key names — anything else is rejected with `MalformedPolicy` / `Policy has an invalid condition key` — and of those 17, **13 are ever populated**.
 
 | Key | Operator family | Source | Present when |
 |---|---|---|---|
@@ -119,17 +119,21 @@ A bucket policy's `Condition` is evaluated entirely on the S3 gateway, against a
 | `s3:max-keys` | Numeric or String | the `max-keys` query parameter, **unparsed** | when `?max-keys=` is non-empty |
 | `s3:x-amz-acl` | String | the `X-Amz-Acl` header | when the header is non-empty |
 | `s3:VersionId` | String | the `versionId` query parameter | when `?versionId=` is non-empty |
+| `s3:if-match` | String | the `If-Match` header, with one pair of surrounding ETag quotes removed | conditional `PutObject`, `CompleteMultipartUpload`, or unversioned `DeleteObject` with a non-empty header |
+| `s3:if-none-match` | String | the `If-None-Match` header, with one pair of surrounding ETag quotes removed | conditional `PutObject` or `CompleteMultipartUpload` with a non-empty header |
 | `aws:PrincipalArn`, `aws:username`, `aws:userid`, `aws:MultiFactorAuthAge` | — | — | **never** — see the warning below |
 
 The same request context is used for anonymous and public requests, so a public statement's `Condition` sees the same request-derived facts an authenticated one would.
 
-The five `s3:` keys carry a write-time action restriction: a statement naming one of them must name only actions the key applies to.
+The seven `s3:` keys carry a write-time action restriction: a statement naming one of them must name only actions the key applies to.
 
 | Key | Allowed actions |
 |---|---|
 | `s3:prefix`, `s3:delimiter`, `s3:max-keys` | `s3:ListBucket`, `s3:ListBucketVersions` |
 | `s3:x-amz-acl` | `s3:PutObject`, `s3:PutBucketAcl`, `s3:PutObjectAcl` |
 | `s3:VersionId` | `s3:GetObjectVersion`, `s3:DeleteObjectVersion`, `s3:GetObjectVersionAttributes`, `s3:GetObjectVersionTagging`, `s3:PutObjectVersionTagging`, `s3:DeleteObjectVersionTagging` |
+| `s3:if-match` | `s3:PutObject`, `s3:DeleteObject` |
+| `s3:if-none-match` | `s3:PutObject` |
 
 Every **concrete** action named in the statement must be in the list — an explicit `["s3:GetObject", "s3:PutObject"]` with `s3:x-amz-acl` is rejected even though `s3:PutObject` alone would be accepted — and a violation returns `MalformedPolicy` / `Conditions do not apply to combination of actions and resources in statement`. Note that `s3:ListBucketMultipartUploads` is deliberately **not** in the list-action set. An action pattern containing `*` or `?` is exempt from the check entirely, so `"Action": "s3:*"` accepts any key from the catalogue.
 
@@ -138,6 +142,7 @@ Every **concrete** action named in the statement must be in the list — an expl
 Two consequences of the context being built from the request alone:
 
 - **It is not action-gated.** `s3:prefix`, `s3:delimiter`, `s3:max-keys`, `s3:x-amz-acl`, and `s3:VersionId` are populated from the query string and headers for *every* operation, not only the ones the write-time catalogue permits. A statement with `"Action": "s3:*"` may legally carry `s3:prefix`, and that condition is then also evaluated against, say, a `GetObject` whose URL happens to carry `?prefix=`.
+- **The conditional-write keys are action-gated.** Unlike the five keys above, `s3:if-match` and `s3:if-none-match` are populated only when the header controls an object write. They remain absent for GET/HEAD cache conditions, `CopyObject` source preconditions, `UploadPart`, `UploadPartCopy`, `DeleteObjects`, versioned deletes, and object subresource operations. `CompleteMultipartUpload` is included because it is authorized as `s3:PutObject`.
 - **`aws:SourceIp` is the real peer address.** `X-Forwarded-For` and other proxy headers are deliberately not trusted — honouring one would make `aws:SourceIp` client-controlled. Behind a reverse proxy or load balancer `aws:SourceIp` is therefore the *proxy's* address, and an IP-based policy will not distinguish clients; enforce source-IP restrictions at the proxy in that topology.
 
 ### Keys available in identity policies
@@ -152,7 +157,7 @@ An identity policy is an inline policy on an IAM user or role, evaluated by the 
 | `aws:SourceIp` | IpAddress | peer address | yes | yes |
 | `aws:UserAgent` | String | `User-Agent` header | yes | no |
 | `aws:Referer` | String | `Referer` header | yes | no |
-| `s3:prefix`, `s3:delimiter`, `s3:max-keys`, `s3:x-amz-acl`, `s3:VersionId` | String / Numeric | the S3 request, as in the bucket-policy table above | yes | no |
+| `s3:prefix`, `s3:delimiter`, `s3:max-keys`, `s3:x-amz-acl`, `s3:VersionId`, `s3:if-match`, `s3:if-none-match` | String / Numeric | the S3 request, as in the bucket-policy table above | yes | no |
 | `aws:PrincipalArn` | String or Arn | the user's `Arn`, or the assumed **role's** ARN (`arn:aws:iam::000000000000:role/<RoleName>`) for a session | yes | yes |
 | `aws:PrincipalAccount` | String | always `000000000000` | yes | yes |
 | `aws:PrincipalType` | String | `User` or `AssumedRole` | yes | yes |
@@ -270,6 +275,98 @@ A bucket policy allowing one principal to list `media`, but only under the `phot
 ```
 
 The `Principal` form depends on the IAM backend — a principal ARN under the [standalone IAM service](./Standalone-IAM), the account's access key ID under the built-in backends; see [Bucket Policies](./Bucket-Policies) for the accepted forms. `PutBucketPolicy` rejects a principal that does not resolve, with `MalformedPolicy` / `Invalid principal in policy`.
+
+### Require create-only uploads
+
+The following bucket policy follows the AWS conditional-write enforcement
+pattern. The explicit `Deny` rejects any upload that does not carry
+`If-None-Match`; the unconditional `Allow` supplies the underlying
+permission:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AllowObjectUploads",
+      "Effect": "Allow",
+      "Principal": "arn:aws:iam::000000000000:user/alice",
+      "Action": "s3:PutObject",
+      "Resource": "arn:aws:s3:::media/*"
+    },
+    {
+      "Sid": "RequireIfNoneMatch",
+      "Effect": "Deny",
+      "Principal": "arn:aws:iam::000000000000:user/alice",
+      "Action": "s3:PutObject",
+      "Resource": "arn:aws:s3:::media/*",
+      "Condition": {
+        "Null": { "s3:if-none-match": "true" }
+      }
+    }
+  ]
+}
+```
+
+Clients must send:
+
+```http
+If-None-Match: *
+```
+
+The `*` is preserved as the condition value. With `StringEquals`, it is a
+literal asterisk, not a wildcard. A request without the header is denied by
+the policy. A request with the header is authorized, after which the storage
+backend evaluates the precondition and returns `412 PreconditionFailed` if
+the object already exists.
+
+### Allow an overwrite only for a specific ETag
+
+This statement grants an overwrite only when the request names the expected
+ETag:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReplaceKnownObjectVersion",
+      "Effect": "Allow",
+      "Principal": "arn:aws:iam::000000000000:user/alice",
+      "Action": "s3:PutObject",
+      "Resource": "arn:aws:s3:::media/catalog.json",
+      "Condition": {
+        "StringEquals": {
+          "s3:if-match": "686897696a7c876b7e"
+        }
+      }
+    }
+  ]
+}
+```
+
+Although an HTTP ETag is normally quoted, write the policy value without
+those quotes. Both `If-Match: "686897696a7c876b7e"` and
+`If-Match: 686897696a7c876b7e` produce the bare condition value
+`686897696a7c876b7e`. A missing or different header fails authorization. A
+matching header passes policy evaluation, but the backend still compares it
+with the current object's ETag and returns `412 PreconditionFailed` if the
+condition is stale.
+
+Use the same key with `s3:DeleteObject` to authorize conditional,
+unversioned deletes. It does not apply to `s3:DeleteObjectVersion`. To allow
+any conditional write without pinning a particular ETag, use:
+
+```json
+"Condition": {
+  "Null": { "s3:if-match": "false" }
+}
+```
+
+These keys control authorization; they do not make the underlying update
+atomic by themselves. The selected storage backend must also support
+conditional object publication. See the conditional publish lock modes under
+[POSIX Backend](./POSIX-Backend) and [ScoutFS Backend](./ScoutFS-Backend).
 
 ---
 
