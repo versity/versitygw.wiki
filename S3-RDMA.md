@@ -35,6 +35,23 @@ same principal that created the session. The client-side implementation and
 protocol integration are available in the
 [ROCm hipObject repository](https://github.com/ROCm/hipObject).
 
+## Client hardware compatibility
+
+The client must have an RDMA-capable NIC and a compatible RDMA fabric. The
+requirements depend on the selected data plane:
+
+| Client path | Hardware and software requirements |
+|---|---|
+| NVIDIA cuObject with GPU memory | An NVIDIA GPU and an NVIDIA GPUDirect Storage (GDS)-supported platform, including a compatible NVIDIA GPU, RDMA NIC, driver, and CUDA/GDS software stack. Check NVIDIA's [GPUDirect Storage documentation](https://docs.nvidia.com/gpudirect-storage/) for the current supported GPU and platform matrix. |
+| vgwrdma cuObject host-memory mode | No GPU or CUDA runtime is required. Build the client with the `cuobjclient_host` tag; it uses ordinary host memory with `libibverbs` and `mlx5`. |
+| hipobj-rc-v2 | An AMD Instinct GPU (MI200 or MI300 series) for GPU transfers, a Broadcom Thor-2 or AMD Pensando Pollara 400 NIC, and an RoCEv2-capable fabric configured for PFC/ECN. Use the [ROCm hipObject repository](https://github.com/ROCm/hipObject) for the current client requirements. |
+
+The gateway also needs an RDMA-capable NIC reachable by the client. Host-only
+cuObject mode removes the GPU requirement from the client, but it does not
+remove the RDMA NIC or fabric requirement. The hipobj-rc-v2 GPU requirements
+apply to GPU transfers; confirm the hipObject client documentation for its
+latest compatibility notes.
+
 ## When to use `vgwrdma`
 
 | Scenario | Benefit |
