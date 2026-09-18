@@ -1,83 +1,10 @@
 The POSIX backend stores S3 objects within a filesystem.
 
-# Functional Operations
-✅ - working<br>
-❌ - not supported<br>
-🧪 - experimental
-<table>
-<tr>
-<td> Bucket </td> <td> Object </td> <td> Multipart Uploads </td>
-</tr>
-<tr>
-<td valign="top">
-
-✅ Create Bucket<br>
-✅ Delete Bucket<br>
-✅ Get Bucket Headers<br>
-✅ List Buckets<br>
-✅ Set Bucket ACL<br>
-✅ Get Bucket ACL<br>
-✅ Set Bucket Tags<br>
-✅ Get Bucket Tags<br>
-✅ Delete Bucket Tags<br>
-✅ Get Bucket Policy<br>
-✅ Put Bucket Policy<br>
-✅ Delete Bucket Policy<br>
-✅ Put Object Lock Configuration<br>
-✅ Get Object Lock Configuration<br>
-✅ Put Bucket Ownership Controls<br>
-✅ Get Bucket Ownership Controls<br>
-✅ Delete Bucket Ownership Controls<br>
-✅ Put Bucket Cors<br>
-✅ Get Bucket Cors<br>
-✅ Delete Bucket Cors<br>
-✅ Change Bucket Owner<br>
-✅ List Buckets And Owners<br>
-✅ Put Bucket Versioning<br>
-✅ Get Bucket Versioning
-
-</td>
-<td valign="top">
-
-✅ Put Object<br>
-✅ Delete Object<br>
-✅ Delete Objects<br>
-✅ Get Object<br>
-✅ Get Object Headers<br>
-✅ Get Object Attributes<br>
-✅ List Objects<br>
-✅ List Objects (v2)<br>
-✅ Set Object Tags<br>
-✅ Get Object Tags<br>
-✅ Delete Object Tags<br>
-✅ Copy Object<br>
-✅ Put Object Legal Hold<br>
-✅ Get Object Legal Hold<br>
-✅ Put Object Retention<br>
-✅ Get Object Retention<br>
-✅ List Object Versions<br>
-❌ Restore Object<br>
-❌ Set Object ACL<br>
-❌ Get Object ACL<br>
-❌ Select Object Content
-
-</td>
-<td valign="top">
-
-✅ Create Multipart Upload<br>
-✅ Complete Multipart Upload<br>
-✅ Abort Multipart Upload<br>
-✅ List Multipart Uploads<br>
-✅ List Multipart Upload Parts<br>
-✅ Put Object Part<br>
-✅ Upload Part Copy
-
-</td>
-</tr>
-</table>
-
 # Filesystem compatibility
-The filesystem must have the ability to store extended attributes.
+The default POSIX metadata storage uses extended attributes, so the filesystem
+must support xattrs unless `--sidecar` or `--nometa` is configured. With
+`--sidecar`, metadata is stored in a separate directory; with `--nometa`,
+metadata storage is disabled. See [Metadata](./POSIX-metadata) for details.
 
 # Command
 ```
@@ -140,7 +67,10 @@ larger value is faster.
    --sidecar value         use provided sidecar directory to store metadata [$VGW_META_SIDECAR]
    --nometa                disable metadata storage (default: false) [$VGW_META_NONE]
 ```
-By default for POSIX backend, metadata is stored using extended attributes (xattrs). However, on filesystems that do not support xattrs, these are alternative options. See [Metadata](./POSIX-metadata) for more details.
+By default for the POSIX backend, metadata is stored using extended attributes
+(xattrs). On filesystems that do not support xattrs, use `--sidecar` to store
+metadata in a separate directory or `--nometa` to disable metadata storage.
+See [Metadata](./POSIX-metadata) for more details.
 ***
 ```
    --disableotmp           disable O_TMPFILE support for new objects (default: false) [$VGW_DISABLE_OTMP]
