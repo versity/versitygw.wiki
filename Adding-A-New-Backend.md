@@ -1,73 +1,154 @@
-# Create new backend
-To add a new backend, create a new folder in `backend/` with the name of the backend.  The package name should be a new package name related to the new storage type.
+A backend translates the S3 operations accepted by the frontend into
+operations on a storage system. In-tree backends are Go packages under
+`backend/`; out-of-tree backends can use the [plugin interface](./Plugin-Developer).
 
-If you embed the `backend.BackendUnsupported` type with the new storage struct, then any interface functions that are not implemented will automatically return the s3err.ErrNotImplemented error.  For example:
+## Implement the backend interface
+
+Create a package such as `backend/mystorage`. The authoritative contract is
+`backend.Backend` in
+[`backend/backend.go`](https://github.com/versity/versitygw/blob/main/backend/backend.go).
+It includes bucket, object, multipart, tagging, Object Lock, CORS, website,
+versioning, and gateway-specific administration operations.
+
+Embed `backend.BackendUnsupported` while developing a partial backend:
 
 ```go
 package mystorage
 
-type MyStorage struct {
+import "github.com/versity/versitygw/backend"
+
+type Backend struct {
 	backend.BackendUnsupported
 }
-```
 
-Implement the Stringer interface for the the new type:
+func (b *Backend) String() string {
+	return "My Storage"
+}
 
-```go
-func (m *MyStorage) String() string { return "My Storage" }
-```
-
-It is also recommended to implement the Shutdown method that will be called upon gateway termination, but this is optional and the backend.BackendUnsupported provides a no-op shutdown:
-
-```go
-func (m *MyStorage) Shutdown() {
-	// do important cleanup things here
+func (b *Backend) Shutdown() {
+	// Close clients, workers, and other backend-owned resources.
 }
 ```
 
-**Implement the backend.Backend methods based on desired API functionality.**<br>
-Implementing the backend.Backend methods will translate how you want your storage service to handle the corresponding frontend requests.
+Unimplemented methods then return `NotImplemented` rather than requiring
+empty stubs. Override every operation the storage system supports. Also
+implement `NormalizeObjectKey` when the backend transforms names; policy
+resource matching must use the same normalized key as storage operations.
 
-# Add backend to versitygw app
-Create a new file: `cmd/versitygw/mystorage.go` with the appropriate name for the new backend type.
+Constructors should validate configuration and storage capabilities before
+returning. Return startup errors rather than deferring predictable failures
+until the first request.
 
-Create a new function that takes no args and returns a *cli.Command, and fill out appropriate fields for the new backend:
+## Preserve API semantics
+
+Backend methods are below the S3 router and authorization layers, but they
+still own important compatibility behavior:
+
+- Translate native errors into `s3err` errors with the correct S3 status and
+  code.
+- Honor request contexts and stop blocking work when they are canceled.
+- Close response bodies, file descriptors, clients, and background workers.
+- Return quoted ETags where the S3 response contract requires them.
+- Preserve metadata, tags, checksums, conditional requests, ranges, and
+  version IDs supported by the method.
+- Avoid partial-success fallbacks that report success after storage failed.
+- Make `Shutdown` idempotent enough for orderly process termination.
+
+Use the existing POSIX, S3 proxy, and Azure implementations as patterns. The
+POSIX backend provides the broadest feature coverage; a network-service
+backend will usually resemble `backend/s3proxy` or `backend/azure`.
+
+## Add the CLI subcommand
+
+Shared backend commands live in `cmd/internal/gwcli`, not directly in
+`cmd/versitygw`. Add `cmd/internal/gwcli/mystorage.go`:
+
 ```go
-func mystorageCommand() *cli.Command {
+package gwcli
+
+import (
+	"fmt"
+
+	"github.com/urfave/cli/v2"
+	"github.com/versity/versitygw/backend/mystorage"
+)
+
+func MyStorageCommand() *cli.Command {
 	return &cli.Command{
-		Name:  "mystorage",
-		Usage: "usage for mystorage",
-		Description: "description for mystorage",
+		Name:   "mystorage",
+		Usage:  "my storage backend",
 		Action: runMyStorage,
+		Flags:  []cli.Flag{/* backend-specific flags */},
 	}
 }
-```
 
-And create the action function to run with the signature `func (ctx *cli.Context) error`:
-```go
 func runMyStorage(ctx *cli.Context) error {
-	// do any setup or option parsing here
-
-	be, err := mystorage.New()
+	be, err := mystorage.New(/* parsed options */)
 	if err != nil {
 		return fmt.Errorf("init mystorage: %w", err)
 	}
 
-	return runGateway(ctx.Context, be)
+	return RunGateway(ctx.Context, be)
 }
 ```
 
-Add the storage subcommand to the main app in main() in `cmd/versitygw/main.go`:
-```go
-	app.Commands = []*cli.Command{
-		posixCommand(),
-		scoutfsCommand(),
-		s3Command(),
-		azureCommand(),
-		mystorageCommand(),
-		adminCommand(),
-		testCommand(),
-	}
+Register `gwcli.MyStorageCommand()` in the command list in
+`cmd/versitygw/main.go`. If the backend is also supported by `vgwrdma`,
+register it in `cmd/vgwrdma/main.go` and add it to that binary's
+`gatewayCommands` set.
+
+`gwcli.RunGateway` is injected by the hosting binary. This keeps backend CLI
+construction reusable while `embedgw` owns server assembly and lifecycle.
+Do not create another independent HTTP server in the backend command.
+
+## Add tests
+
+Use several layers:
+
+1. Add package unit tests beside the backend implementation.
+2. Run the built-in Go client suite against a live instance:
+
+   ```shell
+   ./versitygw test \
+     --access test-access \
+     --secret test-secret \
+     --endpoint http://127.0.0.1:7070 \
+     full-flow
+   ```
+
+3. Add backend-specific cases to `tests/integration/` and expose a focused
+   `versitygw test` group if they do not belong in `full-flow`.
+4. Add a Docker Compose service and workflow when CI needs an external
+   storage service, following the Azurite and website-hosting environments.
+5. Run relevant BATS suites in `tests/` to verify AWS CLI, s3cmd, mc, and raw
+   REST behavior.
+
+Backend capability differences should be explicit skips controlled by a
+backend test mode, not accepted failures. See [Testing](./Testing) and
+[Integration Test Suites](./Integration-Tests).
+
+If the interface changes, regenerate the controller mock:
+
+```shell
+go install github.com/matryer/moq@latest
+go generate ./backend
 ```
 
-Include documentation for the wiki if this will be added with a pull request.
+An interface change also breaks binary compatibility with previously built
+Go backend plugins. Avoid changing `backend.Backend` unless the new behavior
+cannot be represented by the existing contract.
+
+## Document and expose the backend
+
+- Add a backend page with setup, credentials, supported operations, metadata
+  mapping, consistency, limits, and failure behavior.
+- Add the page under **User → Backends** in `_Sidebar.md`.
+- Add the backend to user-facing support lists and build/package wiring.
+- Keep flags and environment variables in CLI help and documentation aligned.
+
+## Related documentation
+
+- [Writing a Plugin Backend](./Plugin-Developer)
+- [Embedding VersityGW](./Embedding-VersityGW)
+- [Project Testing](./Testing)
+- [Running Tests](./Running-Test-Suite)

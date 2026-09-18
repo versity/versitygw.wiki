@@ -1,5 +1,3 @@
-# Static Website Hosting
-
 VersityGW can expose bucket objects as static websites through a dedicated
 HTTP or HTTPS listener. Website configuration is managed through the normal,
 authenticated S3 API, while browsers access content anonymously through the

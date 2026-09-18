@@ -1,129 +1,143 @@
-## Testing & Production Readiness
+VersityGW uses complementary test layers. Choose the smallest layer that
+exercises the behavior being changed, then run broader suites when the change
+crosses packages, protocols, or backends.
 
-VersityGW is **battle-tested and production-ready**. Every pull request must pass our comprehensive test suite before it can be reviewed or merged. All code reviews are done by at least one human in the loop. LLMs may be used to augment the review process, but are never the sole reviewer or decision maker.
+## Test layers
 
-## Comprehensive Test Coverage
+| Layer | Location / command | Purpose |
+|---|---|---|
+| Go unit and package tests | `go test ./...` and `*_test.go` beside source | Internal logic, middleware, storage behavior, races, and error mapping |
+| Built-in Go integration client | `tests/integration/`, invoked by `versitygw test` | End-to-end S3, IAM, backend, website, and regression behavior against a running service |
+| BATS system tests | `tests/*.bats`, `tests/run.sh` | AWS CLI, s3cmd, mc, and raw REST behavior |
+| Specialized Compose suites | `make test-host-style`, `make test-website-hosting`, Azurite services | DNS/host routing and external-service topologies |
+| Static and security checks | `gofmt`, `staticcheck`, CodeQL, `govulncheck` | Formatting, correctness, and known vulnerabilities |
+| Cross-platform builds/tests | GitHub Actions workflows | Linux, macOS, FreeBSD, Windows, amd64, and arm64 coverage |
 
-Our multi-layered testing strategy includes:
+## Fast local loop
 
-- **Go Unit Test Files** - Extensive unit tests with race detection and code coverage analysis covering core functionality, edge cases, and error handling.
-- **Integration Test Scripts** - Real-world scenario testing across multiple backends (POSIX, S3, Azure) and configurations.
-- **Functional/Regression Tests** - End-to-end SDK tests validating complete workflows including full-flow operations, POSIX-specific behavior, and IAM functionality populated with regression tests as issues are addressed.
-- **Static Analysis** - Static Analysis checks using [staticcheck](https://staticcheck.dev).
-- **System Tests** - Protocol-level validation using industry-standard S3 clients:
-  - AWS CLI - Official AWS command-line tools
-  - s3cmd - Popular S3 client
-  - MinIO mc - Modern S3-compatible client
-  - Direct REST API testing with curl for request/response validation
-- **Security Testing** - Both HTTP and HTTPS configurations tested. Vulnerability scanning with govulncheck. And regular dependency updates with dependabot.
-- **Compatibility Testing** - Multiple backends, versioning scenarios, static bucket modes, and various authentication methods.
+Run the package containing the change:
 
-## Tests location
-Unit tests live along side the code they are testing in a file ending with `_test.go`. This tells the go complier that these should only be built when running tests. The can be invoked in the top level repo dir with `go test ./...`. See the official Go [docs/tutorial](https://go.dev/doc/tutorial/add-a-test) for more info on unit testing within Go.
-
-The rest of the system and integration tests live in the [tests/](https://github.com/versity/versitygw/tree/main/tests) top level repo directory.
-
-## Static analysis
-Static analysis checks are run automatically on pull requests using [staticcheck](https://staticcheck.dev) as part of the `static` workflow, and GitHub's [CodeQL](https://codeql.github.com) using the `codeql` workflow.
-
-## Functional/integration
-These tests live in the [tests/integration](https://github.com/versity/versitygw/tree/main/tests/integration) directory. These are all written in Go, and are built into the versitygw binary. These can be run using the `versitygw test` sub-command:
-
-```none
-% ./versitygw test -h
-NAME:
-   versitygw test - Client side testing command for the gateway
-
-USAGE:
-   versitygw test [command options]
-
-DESCRIPTION:
-   The testing CLI is used to test group of versitygw actions.
-       It also includes some performance and stress testing
-
-COMMANDS:
-   full-flow                                                                 Tests the full flow of gateway.
-   website-hosting                                                           Tests static website hosting endpoint.
-   posix                                                                     Tests posix specific features
-   scoutfs                                                                   Tests scoutfs full flow
-   gw-iam                                                                    Tests gateway IAM service integration
-   iam                                                                       Tests standalone IAM API integration
-   access-control                                                            Tests gateway access control with bucket ACLs and Policies
-   s3-iam                                                                    Tests s3 gateway access control backed by the standalone IAM service
-   s3-iam-session                                                            Tests s3 gateway access control for assumed-role session credentials
-   noacl                                                                     Tests gateway in ACL-disabled mode
-   data-integrity-etag                                                       Tests checksum-derived ETag behavior
-   bench                                                                     Runs download/upload performance test on the gateway
-   throughput                                                                Runs throughput performance test on the gateway
-
-<full test case listing output here>
-
-   help, h                                                                   Shows a list of commands or help for one command
-
-OPTIONS:
-   --access value, -a value          aws user access key [$AWS_ACCESS_KEY_ID, $AWS_ACCESS_KEY]
-   --secret value, -s value          aws user secret access key [$AWS_SECRET_ACCESS_KEY, $AWS_SECRET_KEY]
-   --endpoint value, -e value        s3 server endpoint
-   --iam-endpoint value, --ie value  standalone IAM/STS service endpoint, when it is a separate process from the s3 endpoint (defaults to --endpoint)
-   --host-style                      Use host-style bucket addressing (default: false)
-   --debug, -d                       enable debug mode (default: false)
-   --allow-insecure, --ai            skip tls verification (default: false)
-   --help, -h                        show help
+```shell
+go test ./backend/posix
+go test ./auth
+go test ./website
 ```
 
-The `full-flow` runs all of the tests against the specified endpoint. If only one test case is desired, then the test name can be substituted in for full-flow.
+Then run the repository unit suite:
 
-Most of these test cases are regression tests that are added as issues are fixed. This ensures the fix was completed, and doesn't get re-introduced with any future changes. The `full-flow` is run automatically on pull requests in the `functional` workflow.
-
-## IAM test suites
-
-> [!WARNING]
-> **`versitygw test … iam` changed meaning.** It now runs the standalone IAM API suite; the gateway IAM tests that used to run under that name moved to `gw-iam`. Both names are valid commands, so a stale CI invocation of `iam` will not error — it will silently run a different suite against a service that may not be an IAM service. Update any pipeline that ran `versitygw test … iam` before upgrading.
-
-Five test groups relate to IAM. The three that exercise the standalone IAM service are outside `full-flow`, since each needs its own process topology, and are run by dedicated scripts and workflows.
-
-| Command | Endpoint it is pointed at | What it covers | In `full-flow`? |
-|---|---|---|---|
-| `gw-iam` | An S3 gateway using a built-in IAM backend | Legacy gateway IAM: `user`/`userplus`/`admin` role checks, `ChangeBucketOwner`, per-user bucket listing | yes |
-| `access-control` | An S3 gateway | Bucket ACLs and bucket policies, independent of the standalone IAM service | yes |
-| `iam` | A `versitygw iam` service (its public IAM/STS API) | The IAM API itself: SigV4 header and query auth, every user/access key/role/policy/OIDC action, policy evaluation | no |
-| `s3-iam` | An S3 gateway started with `--iam-standalone-endpoint`, plus `--iam-endpoint` for the IAM service | The S3 data plane under standalone IAM: identity and bucket policies combined, governance-retention bypass, `DeleteObjects` per-key authorization, condition keys, bucket-policy principals | no |
-| `s3-iam-session` | The same two-process topology | The same ground for assumed-role session credentials: role and session policies, session principals, presigned URLs, deleted roles; skips itself without real OIDC tokens | no |
-
-Because `s3-iam` and `s3-iam-session` create the users, roles and policies they then exercise, they need to reach the IAM service's control-plane API as well as the S3 endpoint. That is what `--iam-endpoint` is for:
-
-```
-./versitygw test -a user -s pass -e http://127.0.0.1:7082 --iam-endpoint http://127.0.0.1:7080 s3-iam
+```shell
+go test ./...
 ```
 
-Two GitHub Actions workflows cover these suites in CI:
+CI runs the Go suite with race detection and the `github` build tag:
 
-- `functional-iam.yml` (job `RunIAMTests`) runs `./runiamtests.sh` on every pull request. It brings up a `hashicorp/vault` service container so the standalone IAM API is exercised over HTTP, over HTTPS, and against the Vault storage backend.
-- `functional-iam-oidc.yml` (job `RunIAMGitHubOIDCTest`) runs `./runoidctests.sh` on pull requests and on pushes to main. It requests the `id-token: write` permission so the web-identity tests can mint a real, signed OIDC token from GitHub's own issuer; fork pull requests get read-only and the tests skip themselves (see [STS Web Identity](./STS-Web-Identity)).
+```shell
+go test -coverprofile profile.txt -race -v -timeout 30s -tags=github ./...
+```
 
-See [Running Test Suite](./Running-Test-Suite) for how to run both scripts locally, and [Integration Tests](./Integration-Tests) for what the individual IAM access-control suites assert.
+The RDMA archive is built before that CI command. Local non-RDMA package
+tests normally do not require CUDA or RDMA dependencies.
 
-## System
-The system tests use a bash unit test framework called [bats](https://github.com/bats-core/bats-core). This allows running cli commands in a way that is easy for automated testing to run setup/test/teardown with common testing output.
+## Built-in integration suites
 
-The strategy for these tests is to use common cli applications for real world client testing. There is test coverage from `aws cli`, `s3cmd`, and `mc` for general s3 client test coverage. The system tests also have extensive test coverage of request/response interactions using `curl`. This allows controlled testing of requests and responses that might get ignored by most client applications. We can also validated response structures are similar to AWS with the lower level response validation.
+Build the executable, start a gateway, and point the test client at it:
 
-These tests are run on all pull requests using the `system` workflow. The `shellcheck` workflow also adds static analysis of the bash tests themselves.
+```shell
+make
 
-The `tests/` [README](https://github.com/versity/versitygw/tree/main/tests#readme) has more information on running the system tests suite.
+ROOT_ACCESS_KEY=test-access ROOT_SECRET_KEY=test-secret \
+  ./versitygw --iam-dir /tmp/vgw-iam posix /tmp/vgw-data
 
-## Vulnerability checks
-The vulnerability checks use [govulncheck](https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck) to analyze reported vulnerabilities within dependency packages. More info on `govulncheck` here: [https://go.dev/doc/tutorial/govulncheck](https://go.dev/doc/tutorial/govulncheck).
+./versitygw test \
+  --access test-access \
+  --secret test-secret \
+  --endpoint http://127.0.0.1:7070 \
+  full-flow
+```
 
-## Automation
-The tests automatically run on all pull requests using GitHub Actions. You can view the results of all of this repo's actions [here](https://github.com/versity/versitygw/actions). More useful, however, are the links within the specific pull request. Navigate to the repo [pull requests](https://github.com/versity/versitygw/pull), find the pull request of interest and click on that. Then scroll down towards the end of the conversations, and there will be a tests results box. Within the box the passing tests will have a green checkmark and the failed tests will have a red x. Click on any test to get the detailed action output. For many tests there can be a lot of output. So if you are looking for a failed test case, it can be useful to search for "FAIL" within the test output.
+The current named groups are:
 
-No pull request will be merged without all tests passing. There can be false positives within tests at times, and GitHub has buttons that can re-trigger the failed jobs if they need to be re-run. This is typically handled by the reviewer or maintainer.
+| Group | Scope |
+|---|---|
+| `full-flow` | General S3 operations, policies, CORS, website configuration APIs, Object Lock, routing, POST Object, streaming payloads, built-in IAM, and optional versioning |
+| `website-hosting` | Browser-facing website listener, host routing, index/error pages, redirects, methods, and CORS |
+| `posix` | Filesystem-specific object-name, directory-object, concurrency, and versioning-disabled behavior |
+| `scoutfs` | ScoutFS-supported S3 flow and filesystem-specific multipart behavior |
+| `gw-iam` | Built-in gateway IAM roles and ownership behavior |
+| `access-control` | ACL and bucket-policy authorization |
+| `iam` | Standalone IAM/STS API |
+| `s3-iam` | S3 data plane using the standalone IAM service |
+| `s3-iam-session` | Assumed-role session credentials and live OIDC coverage |
+| `noacl` | Gateway behavior with ACL support disabled |
+| `data-integrity-etag` | Checksum-derived ETags for regular and multipart writes |
+| `bench`, `throughput` | Performance utilities rather than correctness suites |
 
-Typically code reviewers will want tests passing before taking time to review the code. This is because failing test cases likely indicate there are problems that need to be resolved with the change before any review can to be started. It is fine to add comments asking for help if the failing test cases are not clear or need to be changed due to incorrect test assumptions.
+`full-flow` accepts mode flags including `--parallel`,
+`--versioning-enabled`, `--azure-test-mode`, `--windows-test-mode`, and
+`--sidecar-test-mode`. You can also pass the name of one registered
+integration test instead of a group while debugging.
 
-## See Also
+See [Integration Test Suites](./Integration-Tests) for suite composition and
+[Running Tests](./Running-Test-Suite) for the repository runner scripts.
 
-- [Running Test Suite](./Running-Test-Suite)
-- [Integration Tests](./Integration-Tests)
-- [Standalone IAM](./Standalone-IAM)
+## BATS system tests
+
+The `tests/` tree exercises the gateway through user-facing clients and
+signed REST requests. Its authoritative setup and environment-variable
+reference is
+[`tests/README.md`](https://github.com/versity/versitygw/tree/main/tests#readme).
+
+Run a selected set locally with:
+
+```shell
+VERSITYGW_TEST_ENV=tests/.env tests/run.sh <suite>
+```
+
+List available suites and tags:
+
+```shell
+tests/run.sh --help
+tests/run.sh -l
+```
+
+The CI system matrix is generated by `tests/generate_matrix.sh` and runs
+suites independently across supported environments. Avoid copying the
+matrix into documentation; inspect the workflow and generated matrix for the
+current authoritative list.
+
+## Generated mocks
+
+Changes to `backend.Backend` or `auth.IAMService` require regenerated
+controller mocks:
+
+```shell
+go install github.com/matryer/moq@latest
+go generate ./backend ./auth
+```
+
+Commit the generated files with the interface change.
+
+## CI workflows
+
+The main pull-request checks include:
+
+- `go.yml`: formatting, race-enabled Go tests, govulncheck, platform builds,
+  and plugin builds.
+- `static.yml` and `codeql.yml`: staticcheck and CodeQL.
+- `functional.yml` / `functional-sidecar.yml`: `runtests.sh` against normal
+  and sidecar POSIX metadata.
+- `functional-iam.yml`: IAM API over HTTP, HTTPS, and Vault.
+- `functional-iam-oidc.yml`: live GitHub OIDC and assumed-role sessions.
+- `system*.yml`: BATS matrices on Linux and macOS.
+- `azurite.yml`, `host-style-tests.yml`, and
+  `website-hosting-tests.yml`: focused external-service and routing suites.
+
+Use the pull request checks as the source of truth; workflow names and
+matrices evolve as coverage is added.
+
+## Related documentation
+
+- [Running Tests](./Running-Test-Suite)
+- [Integration Test Suites](./Integration-Tests)
+- [Contributing Changes](./Contributing-Changes)
+- [Debugging and Profiling](./Debugging)

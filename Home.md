@@ -1,45 +1,75 @@
-Welcome to the versitygw wiki!
+# VersityGW Documentation
 
-_This guide is intended to help both users and developers getting started with versitygw.<br>Please open an issue if you find any bugs in the gateway or documentation or to request a new feature._
+VersityGW is a high-performance, Apache-2.0-licensed translation service that
+exposes an S3-compatible API over POSIX filesystems, ScoutFS, Azure Blob
+Storage, other S3 services, and custom backends.
 
-The Versity S3 Gateway: A High-Performance Open Source S3 to Storage System Translator
+Use this wiki to deploy a gateway, configure access and operational services,
+or extend the project in Go.
 
-### Goals
+## Get started
 
-A simple to deploy S3 gateway service that scales to meet any workload demands. From a simple local S3 dev server to a high throughput enterprise cluster service, the versitygw gateway should meet all workload needs.
+| Goal | Start here |
+|---|---|
+| Run a local filesystem-backed gateway | [Quickstart](./Quickstart) |
+| Check supported platforms and prerequisites | [System Requirements](./System-Requirements) |
+| Install a release | [Linux Installation](./Linux-Install) |
+| Understand command placement and startup | [Workflow](./Workflow) |
+| Configure global listeners and services | [Global Options](./Global-Options) |
+| Configure an S3 client | [Example Client Configurations](./S3-Client-Configuration) |
+| Diagnose a failure | [Troubleshooting](./Troubleshooting) |
 
-Flexible licensing to encourage community adoption and contributions.
+## Storage backends
 
-A nice backend storage abstraction layer to allow for adding S3 functionality to any storage system.
+| Backend | Use case |
+|---|---|
+| [POSIX](./POSIX-Backend) | Transparent filesystem namespace with extended-attribute or sidecar metadata |
+| [ScoutFS](./ScoutFS-Backend) | ScoutFS-specific multipart and archive integration |
+| [S3 proxy](./S3-Backend) | Translate and proxy requests to another S3 service |
+| [Azure Blob](./AzureBlob-Backend) | Store S3 objects in Azure containers and blobs |
+| [Plugin](./Plugin-Backend) | Load an out-of-tree Go backend plugin |
 
-### Mailing List
-Keep up to date with latest gateway announcements by signing up to the [versitygw mailing list](https://www.versity.com/products/versitygw#signup).
+## Access and application features
 
-### Need help?
-Ask questions in the [community discussions](https://github.com/versity/versitygw/discussions).
-<br>
-Open a bug report or feature request on [versitygw Issues](https://github.com/versity/versitygw/issues/new/choose).
-<br>
-Contact [Versity Sales](https://www.versity.com/contact/) to discuss enterprise support.
+- [Access Control / IAM](./Multi-Tenant) introduces built-in identity
+  backends; [Standalone IAM](./Standalone-IAM) provides the separate
+  AWS-compatible IAM and STS service.
+- [Bucket Policies](./Bucket-Policies), [Identity Policies](./IAM-Policies),
+  and [Policy Conditions](./Policy-Conditions) document authorization.
+- [Static Website Hosting](./Static-Website-Hosting) serves public bucket
+  content with index pages, errors, redirects, and CORS.
+- [WebGUI](./WebGUI) provides browser-based administration and object
+  management.
+- [S3 RDMA](./S3-RDMA) documents accelerated cuObject and hipObject
+  transfers.
 
-### Background
+## Operate a deployment
 
-The Versity Gateway serves as a bridge between S3 clients and general storage systems. It enables applications to interact with file based and other storage using familiar S3 operations, allowing for easy integration and compatibility. Built from scratch in Go, a highly efficient programming language known for its performance and scalability, the Versity Gateway leverages Go's benefits to deliver exceptional speed and efficiency.
+- [TLS](./TLS), [Virtual Host Addressing](./VHost), and
+  [Load Balancing](./Load-Balancing)
+- [Metrics](./Metrics), [Access Logging](./S3-server-access-log), and
+  [Event Notifications](./Events-Notifications)
+- [Admin APIs](./Admin-APIs) and [Health Checks](./HealthCheck)
+- [Docker and Helm](./Docker)
+- [AWS S3 Incompatibilities](./Incompatibilities-With-AWS-S3)
 
-* The Versity Gateway is designed to meet the community's need for a reliable open source, high-performance object translation tool
+## Develop and contribute
 
-* The Versity Gateway provides storage translations for S3-based applications, enabling compatibility with other storage systems and offering scalability for demanding workloads
+- [Contributing Changes](./Contributing-Changes)
+- [Embedding VersityGW](./Embedding-VersityGW)
+- [Adding a Backend](./Adding-A-New-Backend)
+- [Writing a Plugin Backend](./Plugin-Developer)
+- [Project Testing](./Testing), [Running Tests](./Running-Test-Suite), and
+  [Integration Test Suites](./Integration-Tests)
+- [Debugging and Profiling](./Debugging)
 
-* The open source Versity Gateway is an Apache 2.0 licensed open source project
+The code lives at
+[github.com/versity/versitygw](https://github.com/versity/versitygw).
+Use [GitHub Discussions](https://github.com/versity/versitygw/discussions)
+for questions and
+[GitHub Issues](https://github.com/versity/versitygw/issues/new/choose) for
+bugs and feature requests.
 
-* Collaborators include Los Alamos National Laboratory and the Pawsey Supercomputing Research Centre
-
-* Versity invites the community to contribute to the Versity Gateway's development, growth, and enhancement
-
-### Identity and Access Management
-The gateway can authenticate and authorize against several IAM backends. The [Standalone IAM Service](./Standalone-IAM) is a separate `versitygw iam` process serving an AWS-compatible IAM and STS API, an alternative to the built-in account directories described in [Multi Tenant/IAM](./Multi-Tenant). It can host the WebGUI itself, for deployments with no S3 gateway.
-
-### WebGUI
-Get more details on the new WebGUI preview feature here: [WebGUI](./WebGUI)
-
+# WebGUI / System Management / Object Explorer
+Simple and intuitive WebGUI<br>
 ![admin-explorer](https://github.com/user-attachments/assets/e99db171-2c72-4d0f-8c8d-480a56e1c8a1)
