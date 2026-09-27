@@ -42,15 +42,24 @@ hipObject RC v2.
 - The gateway `--rdma-dc-key` must match `VGWRDMA_DC_KEY` for the host-memory
   client. Change the default (`0xffeeddcc`) in production.
 
-### Validated software environment
+### Validated and community-tested software environments
 
-| Role   | OS/Kernel                                    | RDMA/software stack                                  |
-|--------|-----------------------------------------------|-------------------------------------------------------|
-| Client | Rocky Linux 9, kernel `5.14.0-687.15.1.el9_8.x86_64` (required for `nvidia-peermem` compatibility) | `doca-ofed-3.4.0-085000.x86_64` + `libcuobjclient-13-3-1.2.0.68-1.x86_64` |
-| Server | Rocky Linux 9, kernel `5.14.0-687.17.1.el9_8.x86_64` | `cuobjserver-2.0.0`, `libcuobjserver-2.0.0`, and `libcuobjserver-devel-2.0.0` |
+| Status | Role | OS/Kernel | RDMA/software stack |
+|---|---|---|---|
+| Validated | Client | Rocky Linux 9, kernel `5.14.0-687.15.1.el9_8.x86_64` (required for `nvidia-peermem` compatibility) | `doca-ofed-3.4.0-085000.x86_64` + `libcuobjclient-13-3-1.2.0.68-1.x86_64` |
+| Validated | Server | Rocky Linux 9, kernel `5.14.0-687.17.1.el9_8.x86_64` | `cuobjserver-2.0.0`, `libcuobjserver-2.0.0`, and `libcuobjserver-devel-2.0.0` |
+| Community-tested | Client and server | Ubuntu 24.04 LTS and 26.04 | All three binaries built; host-memory cuObject RDMA PUT/GET was reported working. Install the CUDA Toolkit rather than only the CUDA Runtime when building on 24.04. |
 
 Both sides connected via Mellanox Technologies MT28908 Family [ConnectX-6],
 100G, RDMA over Converged Ethernet (RoCE).
+
+The Ubuntu results are community testing, not GPU cuObject qualification. The
+report used the host-memory client; GPU-memory RDMA was not confirmed. One
+environment consistently used `4MiB` objects and reported intermittent errors
+with larger transfers, so validate GPU topology, driver/peer-memory support,
+locked-memory limits, and target transfer sizes on the intended hardware. See
+[S3/RDMA on Ubuntu OS discussion #2283](https://github.com/versity/versitygw/discussions/2283)
+for the reported environment and observations.
 
 The specific kernel build on the client matters: `nvidia-peermem` (needed for
 the NIC to RDMA directly into GPU memory) was only compatible with the pinned
