@@ -58,8 +58,9 @@ routes on the S3 listener:
 
 The RC server owns session, QP/CQ/MR, timeout, and reaping lifetimes. The
 backend remains on the Go side: PREPARE reads a GET into staging, while PUT
-completion publishes staged data to the backend. The v2 mode does not depend
-on `--rdma-ip`, `cubackend.CuServer`, the v1 buffer pool, or the DC listener.
+completion publishes staged data to the backend. The hipObject RC v2 mode does
+not depend on `--rdma-ip`, `cubackend.CuServer`, the cuObject buffer pool, or
+the DC listener.
 The matching client-side implementation lives in
 [ROCm hipObject](https://github.com/ROCm/hipObject); consult that repository
 when developing or debugging the client half of the protocol.

@@ -41,6 +41,12 @@ hipObject RC v2.
   ordinary host RAM and does not require CUDA or a GPU.
 - The gateway `--rdma-dc-key` must match `VGWRDMA_DC_KEY` for the host-memory
   client. Change the default (`0xffeeddcc`) in production.
+- RDMA memory registration is subject to the process locked-memory limit. Set
+  a sufficient `RLIMIT_MEMLOCK` for the gateway service and each RDMA client;
+  a systemd unit can use `LimitMEMLOCK=infinity`. The gateway default buffer
+  pool registers `4GiB` (`1GiB` x `4`) up front, so either raise the limit or
+  reduce `--pool-buf-size` and `--pool-buf-count`. GPU clients also need
+  `nvidia-peermem` loaded before registering GPU memory.
 
 ### Validated and community-tested software environments
 
@@ -48,13 +54,13 @@ hipObject RC v2.
 |---|---|---|---|
 | Validated | Client | Rocky Linux 9, kernel `5.14.0-687.15.1.el9_8.x86_64` (required for `nvidia-peermem` compatibility) | `doca-ofed-3.4.0-085000.x86_64` + `libcuobjclient-13-3-1.2.0.68-1.x86_64` |
 | Validated | Server | Rocky Linux 9, kernel `5.14.0-687.17.1.el9_8.x86_64` | `cuobjserver-2.0.0`, `libcuobjserver-2.0.0`, and `libcuobjserver-devel-2.0.0` |
-| Community-tested | Client and server | Ubuntu 24.04 LTS and 26.04 | All three binaries built; host-memory cuObject RDMA PUT/GET was reported working. Install the CUDA Toolkit rather than only the CUDA Runtime when building on 24.04. |
+| Community-tested | Build | Ubuntu 24.04 LTS and 26.04 | `vgwrdma`, GPU `cuobjtest`, and host-memory `cuobjtest` builds were reported working. Install the CUDA Toolkit rather than only the CUDA Runtime when building on 24.04. |
+| Community-tested | Host-memory cuObject transfer | Ubuntu 24.04 LTS and 26.04 | RDMA PUT/GET was reported working. GPU-memory RDMA was not confirmed. |
 
 Both sides connected via Mellanox Technologies MT28908 Family [ConnectX-6],
 100G, RDMA over Converged Ethernet (RoCE).
 
-The Ubuntu results are community testing, not GPU cuObject qualification. The
-report used the host-memory client; GPU-memory RDMA was not confirmed. One
+The Ubuntu results are community testing, not GPU cuObject qualification. One
 environment consistently used `4MiB` objects and reported intermittent errors
 with larger transfers, so validate GPU topology, driver/peer-memory support,
 locked-memory limits, and target transfer sizes on the intended hardware. See
@@ -112,6 +118,19 @@ Key cuObject/DC flags:
 - `--rdma-dc-key`, `--rdma-num-dcis`, `--rdma-cq-depth`, `--rdma-retry-count`
   — RDMA DC connection tunables; see `rdma.RDMATunables` for the full set and
   library defaults.
+
+For environment-based deployment, use these equivalents:
+
+| Flag | Environment variable |
+|---|---|
+| `--rdma-ip` | `VGW_RDMA_IP` |
+| `--rdma-port` | `VGW_RDMA_PORT` |
+| `--pool-buf-size` | `VGW_POOL_BUF_SIZE` |
+| `--pool-buf-count` | `VGW_POOL_BUF_COUNT` |
+| `--rdma-dc-key` | `VGW_RDMA_DC_KEY` |
+| `--rdma-num-dcis` | `VGW_RDMA_NUM_DCIS` |
+| `--rdma-cq-depth` | `VGW_RDMA_CQ_DEPTH` |
+| `--rdma-retry-count` | `VGW_RDMA_RETRY_COUNT` |
 
 ### cuobjtest example client
 
@@ -231,6 +250,10 @@ version. In a typical table, a link-local GID is index `0` and the IPv4-mapped
 RoCE v2 entry may be a later index such as `3`; do not assume index `0` is
 usable for a routed RoCE fabric.
 
+The RC server currently uses physical HCA port `1`; there is no RC HCA-port
+option. `--rdma-port` configures only the cuObject DC listener and does not
+select an HCA port for hipObject RC v2.
+
 ### Running the gateway
 
 ```
@@ -245,17 +268,17 @@ usable for a routed RoCE fabric.
 `--rdma-rc-enable` enables the hipobj-rc-v2 data plane independently of
 `--rdma-ip`. It exposes the signed `/.hipobj-rc/prepare`,
 `/.hipobj-rc/ready`, and `/.hipobj-rc/cancel` control routes on the normal S3
-listener. It does not use `--rdma-port`, the v1 buffer pool, or the v1 DC
-tunables.
+listener. It does not use `--rdma-port`, the cuObject buffer pool, or the
+cuObject DC tunables.
 
 The corresponding client-side implementation is maintained in the
 [ROCm hipObject repository](https://github.com/ROCm/hipObject). Use that
 project for the client setup and integration that drives the v2
 `PREPARE`/`READY`/`CANCEL` interaction documented here.
 
-You can enable v1 and v2 together by specifying both `--rdma-ip` and
-`--rdma-rc-enable`. At least one must be selected for a gateway backend
-command; otherwise `vgwrdma` exits with `either --rdma-ip or
+You can enable the cuObject/DC and hipObject RC v2 paths together by specifying
+both `--rdma-ip` and `--rdma-rc-enable`. At least one must be selected for a
+gateway backend command; otherwise `vgwrdma` exits with `either --rdma-ip or
 --rdma-rc-enable is required`.
 
 #### RC v2 resource limits
@@ -274,6 +297,11 @@ one authenticated access key from consuming all RC capacity.
 | `--rdma-rc-max-ready-slots` | `VGW_RDMA_RC_MAX_READY_SLOTS` | 64 | Concurrent READY transfers |
 | `--rdma-rc-prep-timeout-ms` | `VGW_RDMA_RC_PREP_TIMEOUT_MS` | 100000 | Time a prepared session may wait for READY |
 | `--rdma-rc-exec-timeout-ms` | `VGW_RDMA_RC_EXEC_TIMEOUT_MS` | 30000 | Maximum READY transfer time |
+
+All session, queue-pair, and READY-slot counts must be between `1` and
+`4294967295`. Both staging-byte budgets must be positive. The PREPARE and
+READY timeouts must be between `1` and `86400000` milliseconds (24 hours).
+These values are validated when hipObject RC v2 is enabled.
 
 A request that exceeds an admission limit receives HTTP 429 with
 `RdmaResourceLimit`. An expired session is removed automatically. Set budgets

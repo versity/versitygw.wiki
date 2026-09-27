@@ -5,8 +5,13 @@ versitygw ships an optional RDMA-accelerated gateway binary, `vgwrdma`, that exp
 ### RDMA (Remote Direct Memory Access)
 RDMA lets a NIC transfer data directly between the memory of two machines without involving the CPU or the OS kernel on either end. Eliminating the kernel networking stack removes the per-byte copy overhead and interrupt latency that cap ordinary TCP/IP throughput. RDMA fabrics (InfiniBand, RoCE) routinely sustain very high performance per port.
 
-### GPUDirect Storage
-NVIDIA GPUDirect Storage (GDS) extends RDMA to GPU memory. Normally, data read from a storage device must first land in host (CPU) memory and then be copied to the GPU. With GDS, the NIC DMA-engines data directly into GPU DRAM, eliminating the host memory staging copy. This is the key enabler for applications that load training datasets or inference inputs straight into the GPU.
+### GPUDirect RDMA and Storage
+GPU-memory cuObject transfers use GPUDirect RDMA (peer memory): the RDMA NIC
+DMA-engines directly into GPU memory instead of a host-memory staging buffer.
+This requires a compatible GPU, NIC, driver, and peer-memory module such as
+`nvidia-peermem`. GPUDirect Storage (GDS) is a related storage-I/O feature;
+its availability alone does not establish that GPU-memory RDMA is configured
+or working.
 
 ### NVIDIA cuObject and hipobj RC v2
 `vgwrdma` supports two RDMA protocols:
@@ -28,7 +33,7 @@ client registers a GPU (or host) memory buffer, encodes the registration as a
 token, and includes it in a standard S3 request header. The gateway implements
 the server side through the vendor `libcuobjserver` library.
 
-The v2 path is a two-phase session protocol. `PREPARE` authorizes the target
+The hipObject RC v2 path is a two-phase session protocol. `PREPARE` authorizes the target
 and creates a bounded server session, `READY` supplies the client memory
 registration and executes the transfer, and `CANCEL` tears down an abandoned
 session. Every phase is SigV4-authenticated; `READY` and `CANCEL` must use the
@@ -63,7 +68,7 @@ requirements depend on the selected data plane:
 
 | Client path | Hardware and software requirements |
 |---|---|
-| NVIDIA cuObject with GPU memory | An NVIDIA GPU and an NVIDIA GPUDirect Storage (GDS)-supported platform, including a compatible NVIDIA GPU, RDMA NIC, driver, and CUDA/GDS software stack. Check NVIDIA's [GPUDirect Storage documentation](https://docs.nvidia.com/gpudirect-storage/) for the current supported GPU and platform matrix. |
+| NVIDIA cuObject with GPU memory | An NVIDIA GPU, compatible RDMA NIC/driver, CUDA, and working GPUDirect RDMA peer-memory support (for example, `nvidia-peermem`). GDS support alone is not sufficient. |
 | vgwrdma cuObject host-memory mode | No GPU or CUDA runtime is required. Build the client with the `cuobjclient_host` tag; it uses ordinary host memory with `libibverbs` and `mlx5`. |
 | hipobj-rc-v2 | An AMD Instinct GPU (MI200 or MI300 series) for GPU transfers, a Broadcom Thor-2 or AMD Pensando Pollara 400 NIC, and an RoCEv2-capable fabric configured for PFC/ECN. Use the [ROCm hipObject repository](https://github.com/ROCm/hipObject) for the current client requirements. |
 
@@ -82,7 +87,10 @@ latest compatibility notes.
 | Large-object streaming on a RoCE/IB fabric | Near line-rate throughput limited by the NIC, not the CPU |
 | Standard S3 workloads on RDMA-connected nodes | `vgwrdma` falls back to normal HTTP for non-RDMA clients; nothing changes for those clients |
 
-The RDMA path is only activated when the client sends a cuObject descriptor header. Clients that do not pass RDMA descriptors communicate through the normal HTTP body unchanged, so `vgwrdma` can serve a mixed cluster without reconfiguration.
+cuObject activates its RDMA path when the client sends a descriptor token;
+hipObject RC v2 activates its path through authenticated `PREPARE` and `READY`
+requests. Clients using neither protocol communicate through the normal HTTP
+body unchanged, so `vgwrdma` can serve a mixed cluster without reconfiguration.
 
 ## How it fits into versitygw
 
@@ -93,7 +101,7 @@ routes on the S3 server and manages staging buffers, queue pairs, session
 ownership, timeouts, and transfer completion separately. Both currently
 accelerate logical `PutObject` and `GetObject` operations.
 
-Completed v2 transfers are published into the normal operational services as
+Completed hipObject RC v2 transfers are published into the normal operational services as
 logical `PutObject`/`GetObject` activity rather than as control-route traffic:
 
 * access logs include the bucket, object, outcome, and transferred byte count;
