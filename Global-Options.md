@@ -127,10 +127,13 @@ The `cert` and `key` values are optional. When not specified, the server will no
    --admin-port value, --ap value          gateway admin server listen address: <ip>:<port>, :<port>, /path/to/socket for file-backed UNIX sockets, or @name for Linux abstract namespace sockets (can be specified multiple times for listening on multiple addresses) [$VGW_ADMIN_PORT]
    --admin-cert value                      TLS cert file for admin server [$VGW_ADMIN_CERT]
    --admin-cert-key value                  TLS key file for admin server [$VGW_ADMIN_CERT_KEY]
+   --admin-path-prefix value               mount the admin API under a path prefix (e.g. '/admin'), on --admin-port or, when that is unset, on the S3 port; must be '/' followed by a single segment of letters, digits, '-', '.', '_' or '~' [$VGW_ADMIN_PATH_PREFIX]
 ```
 The admin server endpoint can optionally be set to listen on a different interface, port, or UNIX socket than the S3 service. This allows for better control of firewall restrictions to the admin endpoint. The option supports the same address forms as `--port` and can be specified multiple times to listen on multiple addresses.
 
 When `--admin-port` is omitted, admin routes share the S3 listeners and use the S3 `--cert` and `--key`. When `--admin-port` is set, it creates an independent server: `--admin-cert` and `--admin-cert-key` do **not** inherit the S3 certificate. If the admin certificate pair is omitted, that dedicated listener serves plaintext HTTP and must be protected by network policy or a TLS-terminating proxy. Both admin certificate options must be provided together.
+
+The `--admin-path-prefix` option mounts all admin API routes below the given prefix. It applies to the dedicated `--admin-port` listener or, when that option is omitted, to the shared S3 listener; leave it empty to serve admin routes from the root path. The prefix must be exactly one non-empty path segment beginning with `/`, such as `/admin`; `/api/admin`, `/admin/`, `/.`, and `/..` are rejected. When the admin API shares the S3 listener, its prefix must differ from `--webui-s3-prefix` so that WebUI routing does not shadow the admin routes. Auto-detected WebUI admin gateway URLs include the configured prefix.
 ***
 ```
    --admin-max-connections value, --amc value  maximum number of concurrent connections s3 admin server may handle (default: 250000) [$VGW_ADMIN_MAX_CONNECTIONS]
