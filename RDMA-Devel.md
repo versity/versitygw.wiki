@@ -1,7 +1,7 @@
 ## Components
 
 - `cmd/vgwrdma`: the gateway binary. Adds `--rdma-*` flags on top of the
-  standard `versitygw` flags. `--rdma-ip` wires the cuObject v1 decorator;
+  standard `versitygw` flags. `--rdma-ip` wires the cuObject decorator;
   `--rdma-rc-enable` starts the independent hipobj-rc-v2 session server and
   mounts its control routes.
 - `cubackend`: `CuServer`, a `backend.Backend` decorator. Delegates every S3
@@ -11,7 +11,7 @@
   (`X-Amz-Rdma-Token`, or the legacy 3-header scheme used by this repo's own
   test tooling) and stashes the descriptor/size/remote address on the
   request context for `cubackend` to pick up.
-- `rdma`: cgo bindings to `libcuobjserver` 2.0.0 for the cuObject v1 DC data
+- `rdma`: cgo bindings to `libcuobjserver` 2.0.0 for the cuObject DC data
   plane, plus RC v2 support packages. RDMA builds only on `linux/amd64` with
   cgo; stubs on other platforms let the rest of the tree build.
 - `rdma/rcserver`: Go bindings and lifecycle management for the in-tree
@@ -31,12 +31,12 @@
   `rdma/hostclient` for RDMA-capable machines with no GPU.
 - `cmd/cuobjtest`: example/benchmark client, see below.
 
-## v1 and v2 architecture
+## cuObject and hipObject RC v2 architecture
 
 The two modes share the gateway, IAM service, backend, and operational sinks,
 but not their wire protocol or resource controls.
 
-### cuObject v1
+### cuObject
 
 `--rdma-ip` wraps the backend with `cubackend.CuServer`. `cumiddleware`
 extracts the descriptor from the S3 request, and the wrapper calls NVIDIA

@@ -13,16 +13,17 @@ NVIDIA GPUDirect Storage (GDS) extends RDMA to GPU memory. Normally, data read f
 
 | Data plane | Enablement | Control flow | Server implementation |
 |---|---|---|---|
-| cuObject v1 | `--rdma-ip <address>` | A cuObject descriptor is carried on the normal S3 PUT/GET request. The server opens a separate DC RDMA listener on `--rdma-port`. | NVIDIA `libcuobjserver` **2.0.0** |
+| cuObject | `--rdma-ip <address>` | A cuObject descriptor is carried on the normal S3 PUT/GET request. The server opens a separate DC RDMA listener on `--rdma-port`. | NVIDIA `libcuobjserver` **2.0.0** |
 | hipobj-rc-v2 | `--rdma-rc-enable` | The client uses authenticated `PREPARE`, `READY`, and `CANCEL` requests under `/.hipobj-rc/` on the normal S3 listener. The transfer uses RC queue pairs managed by the in-tree session server. | versitygw RC session server plus libibverbs/mlx5 |
 
-The modes are independent. Enable either one or both; `--rdma-ip` is not
-required for v2, and `--rdma-rc-enable` does not start the legacy
-`--rdma-port` listener. Both paths authenticate and authorize the logical S3
-operation and then move the object bytes outside the HTTP body. Standard S3
-clients continue to use the HTTP data path.
+The modes are independent. Enable either one or both; `--rdma-ip` configures
+the NVIDIA CUDA-compatible cuObject path, while `--rdma-rc-enable` configures
+the AMD ROCm-compatible hipObject RC v2 path. hipObject RC v2 does not start
+the cuObject `--rdma-port` listener. Both paths authenticate and authorize the
+logical S3 operation and then move the object bytes outside the HTTP body.
+Standard S3 clients continue to use the HTTP data path.
 
-The v1 path is NVIDIA cuObject's descriptor-token protocol. A cuObject-aware
+The cuObject path is NVIDIA's descriptor-token protocol. A cuObject-aware
 client registers a GPU (or host) memory buffer, encodes the registration as a
 token, and includes it in a standard S3 request header. The gateway implements
 the server side through the vendor `libcuobjserver` library.
@@ -34,6 +35,26 @@ session. Every phase is SigV4-authenticated; `READY` and `CANCEL` must use the
 same principal that created the session. The client-side implementation and
 protocol integration are available in the
 [ROCm hipObject repository](https://github.com/ROCm/hipObject).
+
+## Configuration paths
+
+Configure the gateway according to the client protocol, rather than combining
+the options by default:
+
+* **NVIDIA CUDA cuObject or host-memory cuObject:** enable the DC data plane
+	with `--rdma-ip`. Its settings include `--rdma-port`, `--rdma-dc-key`,
+	`--rdma-num-dcis`, `--rdma-cq-depth`, `--rdma-retry-count`, and the
+	registered buffer-pool options. These settings do not configure hipObject.
+* **ROCm hipObject RC v2:** enable the RC data plane with `--rdma-rc-enable`.
+	Select the gateway HCA with `--rc-device` (`VGW_RC_DEVICE`) and its GID
+	table entry with `--rc-gid-index` (`VGW_RC_GID_INDEX`). An optional
+	`--rc-gid-hint` (`VGW_RC_GID_HINT`) chooses by dotted GID prefix only when
+	no explicit device is supplied. These settings do not start the cuObject DC
+	listener or configure CUDA/cuObject.
+
+The modes can run together when a deployment needs both client protocols. See
+[RDMA User Guide](./RDMA-User) for complete, separate setup instructions and
+resource-limit configuration.
 
 ## Client hardware compatibility
 
@@ -66,11 +87,11 @@ The RDMA path is only activated when the client sends a cuObject descriptor head
 ## How it fits into versitygw
 
 `vgwrdma` is built from the same codebase as the standard `versitygw` binary
-and supports the same storage backends. The legacy v1 mode wraps the selected
-backend with `cubackend.CuServer`. The v2 mode mounts its control routes on the
-S3 server and manages staging buffers, queue pairs, session ownership,
-timeouts, and transfer completion separately. Both currently accelerate
-logical `PutObject` and `GetObject` operations.
+and supports the same storage backends. The cuObject path wraps the selected
+backend with `cubackend.CuServer`. The hipObject RC v2 path mounts its control
+routes on the S3 server and manages staging buffers, queue pairs, session
+ownership, timeouts, and transfer completion separately. Both currently
+accelerate logical `PutObject` and `GetObject` operations.
 
 Completed v2 transfers are published into the normal operational services as
 logical `PutObject`/`GetObject` activity rather than as control-route traffic:

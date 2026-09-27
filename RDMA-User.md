@@ -9,23 +9,40 @@ prepare/ready/cancel control flow and RDMA staging resources. In both paths,
 the gateway transfers object data directly through RDMA, so object bytes do
 not traverse the HTTP connection.
 
-## Hardware setup
+## Choose a setup path
 
-- An RDMA-capable NIC on both the gateway and the client, connected over a
-  fabric that supports RDMA (RoCE or InfiniBand). This has been validated
-  with a **Mellanox Technologies MT28908 Family [ConnectX-6]**, 100G, using
-  **RoCE**.
-- For the GPU client path, an NVIDIA GPU plus `nvidia-peermem` support so the
-  NIC can RDMA directly against GPU memory (see kernel note below). The
-  host-memory client path (`cuobjclient_host` build tag) needs no GPU.
-- The gateway host needs the RDMA NIC reachable at the address/port passed to
-  `--rdma-ip`/`--rdma-port`; this is a separate listener from the normal S3
-  `--port`.
-- Both sides must agree on the InfiniBand Dynamic Connection key
-  (`--rdma-dc-key` on the gateway, `VGWRDMA_DC_KEY` for the host-memory test
-  client). Change the default (`0xffeeddcc`) in production.
+`vgwrdma` provides two independent RDMA data planes. Start with the section
+that matches the client protocol; the two sets of configuration are not
+interchangeable.
 
-## Validated software environment
+| Client protocol | Gateway enablement | Setup section |
+|---|---|---|
+| NVIDIA CUDA cuObject or the host-memory `cuobjtest` client | `--rdma-ip` | [CUDA/cuObject (DC)](#cudacuobject-dc) |
+| ROCm hipObject RC v2 client | `--rdma-rc-enable` | [hipObject RC v2](#hipobject-rc-v2) |
+
+Both paths need an RDMA-capable NIC on the gateway and client connected by a
+RoCE or InfiniBand fabric. Validation has used a Mellanox ConnectX-6 100G NIC
+over RoCE. The paths can be enabled together, but configuring one does not
+configure the other.
+
+## CUDA/cuObject (DC)
+
+Choose this path for NVIDIA cuObject clients, including the GPU and
+host-memory `cuobjtest` clients in this repository. `--rdma-ip` enables the
+cuObject data plane and opens a separate DC RDMA listener; it is not used by
+hipObject RC v2.
+
+### Prerequisites
+
+- The gateway RDMA NIC must be reachable at `--rdma-ip`; `--rdma-port` is the
+  separate DC listener port, not the normal S3 `--port`.
+- GPU clients require an NVIDIA GPU and `nvidia-peermem` so the NIC can access
+  GPU memory. The host-memory client (`cuobjclient_host`) instead registers
+  ordinary host RAM and does not require CUDA or a GPU.
+- The gateway `--rdma-dc-key` must match `VGWRDMA_DC_KEY` for the host-memory
+  client. Change the default (`0xffeeddcc`) in production.
+
+### Validated software environment
 
 | Role   | OS/Kernel                                    | RDMA/software stack                                  |
 |--------|-----------------------------------------------|-------------------------------------------------------|
@@ -42,7 +59,7 @@ older Rocky 9 kernel builds are not guaranteed to work with the installed
 NVIDIA driver/peermem module without re-validation. The doca-ofed RDMA stack
 was also required for the GPUdirect support on the client.
 
-## Building
+### Building
 
 ```
 # gateway binary (requires libcuobjserver 2.0.0 + headers)
@@ -60,14 +77,12 @@ Docker-based builders that bundle the required toolchains are available as
 `make cuobjtest-host-docker` (see `build/vgwrdma-builder`,
 `build/cuobjtest-gpu-builder`, `build/cuobjtest-host-builder`).
 
-The server-side CUDA/cuObject dependency is now version **2.0.0**. Install the
+The server-side CUDA/cuObject dependency is version **2.0.0**. Install the
 matching packages `cuobjserver-2.0.0`, `libcuobjserver-2.0.0`, and
 `libcuobjserver-devel-2.0.0`; mixing the old 1.x library or headers with the
 current wrapper is unsupported.
 
-## Running the gateway
-
-### cuObject v1
+### Running the gateway
 
 ```
 ./vgwrdma \
@@ -76,9 +91,9 @@ current wrapper is unsupported.
   posix /path/to/storage
 ```
 
-`--rdma-ip` enables the legacy cuObject v1 data plane, the
+`--rdma-ip` enables the cuObject data plane, the
 `cubackend.CuServer` wrapper, and cuObject header parsing on the S3 listener.
-Key v1 flags:
+Key cuObject/DC flags:
 
 - `--rdma-port` (default `19100`) — RDMA listener port.
 - `--pool-buf-size` / `--pool-buf-count` (default `1GiB` × `4`) — size and
@@ -89,63 +104,7 @@ Key v1 flags:
   — RDMA DC connection tunables; see `rdma.RDMATunables` for the full set and
   library defaults.
 
-### hipobj RC v2
-
-```
-./vgwrdma \
-  --rdma-rc-enable \
-  --rc-gid-hint 192.168.100 \
-  --admin-port :7071 \
-  --access admin --secret <secret> \
-  posix /path/to/storage
-```
-
-`--rdma-rc-enable` enables the hipobj-rc-v2 data plane independently of
-`--rdma-ip`. It exposes the signed `/.hipobj-rc/prepare`,
-`/.hipobj-rc/ready`, and `/.hipobj-rc/cancel` control routes on the normal S3
-listener. It does not use `--rdma-port`, the v1 buffer pool, or the v1 DC
-tunables. `--rc-gid-hint` selects the verbs device by dotted GID prefix; when
-omitted, the first suitable device is used.
-
-The corresponding client-side implementation is maintained in the
-[ROCm hipObject repository](https://github.com/ROCm/hipObject). Use that
-project for the client setup and integration that drives the v2
-`PREPARE`/`READY`/`CANCEL` interaction documented here.
-
-You can enable v1 and v2 together by specifying both `--rdma-ip` and
-`--rdma-rc-enable`. At least one must be selected for a gateway backend
-command; otherwise `vgwrdma` exits with `either --rdma-ip or
---rdma-rc-enable is required`.
-
-#### RC v2 resource limits
-
-The global limits bound the entire process. The per-principal limits prevent
-one authenticated access key from consuming all RC capacity.
-
-| Flag | Environment variable | Default | Purpose |
-|---|---|---:|---|
-| `--rdma-rc-max-sessions` | `VGW_RDMA_RC_MAX_SESSIONS` | 1024 | Maximum concurrent v2 sessions |
-| `--rdma-rc-max-user-sessions` | `VGW_RDMA_RC_MAX_USER_SESSIONS` | 64 | Concurrent sessions per principal |
-| `--rdma-rc-max-staging-bytes` | `VGW_RDMA_RC_MAX_STAGING_BYTES` | 4294967296 (4 GiB) | Total staging-buffer budget |
-| `--rdma-rc-max-user-staging-bytes` | `VGW_RDMA_RC_MAX_USER_STAGING_BYTES` | 1073741824 (1 GiB) | Staging-buffer budget per principal |
-| `--rdma-rc-max-qps` | `VGW_RDMA_RC_MAX_QPS` | 1024 | Total queue-pair limit |
-| `--rdma-rc-max-user-qps` | `VGW_RDMA_RC_MAX_USER_QPS` | 16 | Queue-pair limit per principal |
-| `--rdma-rc-max-ready-slots` | `VGW_RDMA_RC_MAX_READY_SLOTS` | 64 | Concurrent READY transfers |
-| `--rdma-rc-prep-timeout-ms` | `VGW_RDMA_RC_PREP_TIMEOUT_MS` | 100000 | Time a prepared session may wait for READY |
-| `--rdma-rc-exec-timeout-ms` | `VGW_RDMA_RC_EXEC_TIMEOUT_MS` | 30000 | Maximum READY transfer time |
-
-A request that exceeds an admission limit receives HTTP 429 with
-`RdmaResourceLimit`. An expired session is removed automatically. Set budgets
-from the memory available for staging, expected transfer concurrency, and the
-number of mutually untrusted principals rather than raising every limit
-together.
-
-### Operations and live sessions
-
-See [RDMA Operations](./RDMA-Operations) for RC v2 access logging, metrics,
-event notifications, native diagnostics, and the live-session admin endpoint.
-
-## cuobjtest: example client
+### cuobjtest example client
 
 `cuobjtest` is a benchmark/validation client built on the `cuobjclient` SDK.
 It uploads a buffer of random data, downloads it back, and verifies a CRC32
@@ -236,3 +195,86 @@ the defaults:
 4. **`VGWRDMA_DC_KEY`** — must match the gateway's `--rdma-dc-key` (default
    `0xffeeddcc`); only needs to be set if the gateway was started with a
    non-default key.
+
+## hipObject RC v2
+
+Choose this path for the ROCm hipObject RC v2 client. It uses the normal S3
+listener for its authenticated control routes and separate RC queue pairs for
+data transfer. It does not start the cuObject DC listener, does not require
+`--rdma-ip`, and does not use CUDA/cuObject pool or DC options.
+
+### Device and GID selection
+
+Select the gateway HCA explicitly on multi-NIC systems. `--rc-device` takes
+precedence over `--rc-gid-hint`; use the hint only when selecting by a dotted
+GID prefix is preferable. `--rc-gid-index` selects the GID table entry on the
+chosen device. All three have environment-variable equivalents.
+
+| Flag | Environment variable | Purpose |
+|---|---|---|
+| `--rc-device` | `VGW_RC_DEVICE` | Verbs device name, for example `mlx5_0` |
+| `--rc-gid-index` | `VGW_RC_GID_INDEX` | GID table index; default `0` |
+| `--rc-gid-hint` | `VGW_RC_GID_HINT` | Dotted GID prefix when no device name is supplied |
+
+For RoCE, inspect the selected HCA with `ibv_devinfo -v -d <device>` or
+`show_gids <device>` and choose the GID index for the correct network and RoCE
+version. In a typical table, a link-local GID is index `0` and the IPv4-mapped
+RoCE v2 entry may be a later index such as `3`; do not assume index `0` is
+usable for a routed RoCE fabric.
+
+### Running the gateway
+
+```
+./vgwrdma \
+  --rdma-rc-enable \
+  --rc-device mlx5_0 --rc-gid-index 3 \
+  --admin-port :7071 \
+  --access admin --secret <secret> \
+  posix /path/to/storage
+```
+
+`--rdma-rc-enable` enables the hipobj-rc-v2 data plane independently of
+`--rdma-ip`. It exposes the signed `/.hipobj-rc/prepare`,
+`/.hipobj-rc/ready`, and `/.hipobj-rc/cancel` control routes on the normal S3
+listener. It does not use `--rdma-port`, the v1 buffer pool, or the v1 DC
+tunables.
+
+The corresponding client-side implementation is maintained in the
+[ROCm hipObject repository](https://github.com/ROCm/hipObject). Use that
+project for the client setup and integration that drives the v2
+`PREPARE`/`READY`/`CANCEL` interaction documented here.
+
+You can enable v1 and v2 together by specifying both `--rdma-ip` and
+`--rdma-rc-enable`. At least one must be selected for a gateway backend
+command; otherwise `vgwrdma` exits with `either --rdma-ip or
+--rdma-rc-enable is required`.
+
+#### RC v2 resource limits
+
+The global limits bound the entire process. The per-principal limits prevent
+one authenticated access key from consuming all RC capacity.
+
+| Flag | Environment variable | Default | Purpose |
+|---|---|---:|---|
+| `--rdma-rc-max-sessions` | `VGW_RDMA_RC_MAX_SESSIONS` | 1024 | Maximum concurrent v2 sessions |
+| `--rdma-rc-max-user-sessions` | `VGW_RDMA_RC_MAX_USER_SESSIONS` | 64 | Concurrent sessions per principal |
+| `--rdma-rc-max-staging-bytes` | `VGW_RDMA_RC_MAX_STAGING_BYTES` | 4294967296 (4 GiB) | Total staging-buffer budget |
+| `--rdma-rc-max-user-staging-bytes` | `VGW_RDMA_RC_MAX_USER_STAGING_BYTES` | 1073741824 (1 GiB) | Staging-buffer budget per principal |
+| `--rdma-rc-max-qps` | `VGW_RDMA_RC_MAX_QPS` | 1024 | Total queue-pair limit |
+| `--rdma-rc-max-user-qps` | `VGW_RDMA_RC_MAX_USER_QPS` | 16 | Queue-pair limit per principal |
+| `--rdma-rc-max-ready-slots` | `VGW_RDMA_RC_MAX_READY_SLOTS` | 64 | Concurrent READY transfers |
+| `--rdma-rc-prep-timeout-ms` | `VGW_RDMA_RC_PREP_TIMEOUT_MS` | 100000 | Time a prepared session may wait for READY |
+| `--rdma-rc-exec-timeout-ms` | `VGW_RDMA_RC_EXEC_TIMEOUT_MS` | 30000 | Maximum READY transfer time |
+
+A request that exceeds an admission limit receives HTTP 429 with
+`RdmaResourceLimit`. An expired session is removed automatically. Set budgets
+from the memory available for staging, expected transfer concurrency, and the
+number of mutually untrusted principals rather than raising every limit
+together.
+
+### Operations and live sessions
+
+See [RDMA Operations](./RDMA-Operations) for RC v2 access logging, metrics,
+event notifications, native diagnostics, and the live-session admin endpoint.
+
+For protocol background and compatibility guidance, see [S3 RDMA](./S3-RDMA).
