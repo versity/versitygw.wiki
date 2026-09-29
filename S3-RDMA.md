@@ -14,6 +14,8 @@ its availability alone does not establish that GPU-memory RDMA is configured
 or working.
 
 ### NVIDIA cuObject and hipobj RC v2
+hipObject RC v2 support is experimental and may change in future releases.
+
 `vgwrdma` supports two RDMA protocols:
 
 | Data plane | Enablement | Control flow | Server implementation |
