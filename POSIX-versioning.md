@@ -185,7 +185,9 @@ Deleting object versions works the same as AWS, just specify the version ID:
 /tmp/versioning/mybucket/9b/35/88/9b35882f9ab28c3e7fe7e3fa2feee1c540f04de28c42b027d575f366491f7f22
 /tmp/versioning/mybucket/9b/35/88/9b35882f9ab28c3e7fe7e3fa2feee1c540f04de28c42b027d575f366491f7f22/01JTH0TCYQ2PWXZTBV3RX04YYG
 ```
-If you delete an object with older versions still existing you create a delete marker instead of removing the primary file:
+Deleting a file object without specifying a version ID in a versioned
+bucket publishes a delete marker at the object path. The previous version
+is stored separately in the versioning directory:
 ```
 % aws s3api delete-object --bucket mybucket --key testdir/testfile                                        
 {
@@ -193,7 +195,9 @@ If you delete an object with older versions still existing you create a delete m
     "VersionId": "01JTH226MNYJ22QDKRHC2TH0A8"
 }
 ```
-backend view (the delete marker is a new xattr):
+With xattr metadata, the current object path is normally a new zero-byte
+file carrying only `delete-marker` and `version-id`, not a duplicate of
+the previous version's contents:
 ```
 # find /tmp/gw
 /tmp/gw
@@ -205,11 +209,15 @@ backend view (the delete marker is a new xattr):
 # getfattr -d /tmp/gw/mybucket/testdir/testfile
 getfattr: Removing leading '/' from absolute path names
 # file: tmp/gw/mybucket/testdir/testfile
-user.checksums="{\"Algorithm\":\"CRC64NVME\",\"Type\":\"FULL_OBJECT\",\"CRC32\":null,\"CRC32C\":null,\"SHA1\":null,\"SHA256\":null,\"CRC64NVME\":\"ZYKwli4qXiE=\"}"
 user.delete-marker=""
-user.etag="\"6e5537e94cf83e6eed27455f3f6bb911\""
 user.version-id="01JTH226MNYJ22QDKRHC2TH0A8"
 ```
+
+Directory objects are marked in place. If a file cannot be replaced with
+an empty marker in certain compatibility cases (for example, an open file
+on Windows or a long filename that leaves no room for the temporary publish
+name), the gateway marks the old file in place and retains its data.
+
 All versions of all objects must be removed before a bucket can be deleted:
 ```
 % aws s3api delete-bucket --bucket mybucket                 

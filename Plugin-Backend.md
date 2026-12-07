@@ -2,11 +2,13 @@ VersityGW can load shared object plugin files for Backend implementations not in
 
 The invocation for a plugin backend is:
 ```
-versitygw [global options] plugin [-c <config file>] <plugin file> 
+versitygw [global options] plugin [--config <config file>] <plugin file>
 ```
 
-The format of the config file should be documented along with the plugin being loaded.
+The plugin file is required. `--config` (alias `-c`, environment variable
+`VGW_PLUGIN_CONFIG`) passes a configuration path to the plugin. The plugin
+determines whether it needs a config file and what format it accepts.
 
-More information on Go plugins can be found here: [https://pkg.go.dev/plugin](https://pkg.go.dev/plugin)
-
-It is often the case that versitygw and the plugin file will need to be compiled at the same time using the same compiler and dependency versions. If you are planning to distribute a pulgin, you may need to provide versitygw as well for the corresponding build. The primary benefit of plugins is easier code management outside of the primary versitygw repository.
+Go plugins must be built with a compatible Go toolchain, dependency
+versions, and build settings. See the [Plugin Developer Guide](./Plugin-Developer)
+for build instructions and compatibility requirements.

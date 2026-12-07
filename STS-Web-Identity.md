@@ -7,6 +7,7 @@ The [standalone IAM service](./Standalone-IAM) can turn an ID token issued by an
 - [Private and isolated providers](#private-and-isolated-providers)
 - [Role trust policies](#role-trust-policies)
 - [Exchanging a token for credentials](#exchanging-a-token-for-credentials)
+- [Assuming a role with SigV4 credentials](#assuming-a-role-with-sigv4-credentials)
 - [How the token is validated](#how-the-token-is-validated)
 - [Session policies](#session-policies)
 - [GetCallerIdentity](#getcalleridentity)
@@ -286,7 +287,7 @@ A role's `AssumeRolePolicyDocument` decides *who* may assume it. Its grammar is 
 |---|---|---|
 | `Principal` | Forbidden | **Required** |
 | `NotPrincipal` | Forbidden | Forbidden, with a distinct message per effect |
-| `Action` / `NotAction` | Required, vendor-prefixed | Required, and every value must begin with `sts:` |
+| `Action` / `NotAction` | Required, vendor-prefixed | Exactly one required; only the trust actions below are accepted on write |
 | `Resource` / `NotResource` | Required | **Forbidden** |
 | `Condition` | Optional | Optional, but effectively mandatory for shared providers |
 
@@ -297,14 +298,22 @@ A role's `AssumeRolePolicyDocument` decides *who* may assume it. Its grammar is 
 - `Principal` must be a JSON object. A bare string — including `"*"` — yields `Principal must be a JSON object.`; an empty object yields `Missing required field Principal cannot be empty!`. Only the keys `AWS`, `Service` and `Federated` are accepted; anything else yields `Invalid principal in policy: "<key>"`. `CanonicalUser` is deliberately unsupported.
   - `Federated` values are the OIDC provider ARNs, as a string or an array. This is the only principal form web identity federation consults.
   - `Service` values are checked against a fixed list of `s3.amazonaws.com`, `sts.amazonaws.com`, `iam.amazonaws.com`. Anything else — `ec2.amazonaws.com` included, which real AWS accepts — yields `Invalid principal in policy: "SERVICE":"<value>"`.
-  - `AWS` values are shape-checked only.
+  - `AWS` values are used by signed `AssumeRole`. Use `*`, the local account, or a valid local user, role or assumed-role session ARN. Unknown users or roles, other accounts, and embedded wildcards in ARNs are rejected on write.
 - `NotPrincipal` is always rejected: with `Allow` the message is `Allow with NotPrincipal is not allowed.`, otherwise `AssumeRole policy must not contain NotPrincipal field.`
-- Exactly one of `Action` or `NotAction` must be present, and **every value must start with the literal `sts:`** — so `sts:*` is fine but the bare wildcard `"*"` is rejected with `AssumeRole policy may only specify STS AssumeRole actions.` The suffix after `sts:` is not checked against a catalogue.
+- New or updated policies accept only these exact action names: `sts:AssumeRole`, `sts:AssumeRoleWithSAML`, `sts:AssumeRoleWithWebIdentity`, `sts:TagSession`, `sts:SetSourceIdentity` and `sts:SetContext`. Wildcards are rejected on write, but existing stored policies using legacy `sts:` patterns still evaluate. Accepting a trust action name does not imply the corresponding feature is implemented.
 - `Resource` yields `Has prohibited field Resource`; `NotResource` yields `AssumeRole policy must not contain resources.`
 - The document may be at most **2048 bytes**; exceeding it returns `LimitExceeded` / `Cannot exceed quota for ACLSizePerRole: 2048` with HTTP 409, but only after the grammar check passes, so a document that is both oversized and malformed reports the grammar error.
 - Duplicate JSON keys are rejected at any nesting depth, and unknown fields inside a statement are rejected outright — a typo such as `"Conditon"` is a hard error, not a silently ignored key.
 
-At assume time, only statements whose `Action`/`NotAction` covers `sts:AssumeRoleWithWebIdentity` and whose `Principal.Federated` resolves to a registered provider whose URL equals the token's issuer are considered. Action matching is a case-insensitive glob, so `sts:*` and `sts:AssumeRole*` both match. `Principal.AWS` and `Principal.Service` statements are ignored for this flow. A matching `Deny` beats every `Allow`, and a `Condition` that cannot be evaluated is treated as a `Deny`.
+For web identity, only statements whose `Action`/`NotAction` covers
+`sts:AssumeRoleWithWebIdentity` and whose `Principal.Federated` resolves
+to a registered provider whose URL equals the token's issuer are considered.
+Legacy stored trust policies can use case-insensitive action globs, so
+`sts:*` and `sts:AssumeRole*` match; newly created or updated policies
+must use the exact action names listed above. `Principal.AWS` and
+`Principal.Service` statements are ignored for this flow. A matching
+`Deny` beats every `Allow`, and a `Condition` that cannot be evaluated is
+treated as a `Deny`.
 
 ### A scoped trust policy
 
@@ -372,7 +381,7 @@ What actually gates the call is therefore the combination of the role's trust po
 
 ### Request parameters
 
-[IAM API](./IAM-API) carries the parameter table. Two constraints bite in practice: `RoleArn` must equal the role's stored ARN **exactly**, path included, and `PolicyArns` and `ProviderId` are rejected outright with `InvalidInput` / `PolicyArns is not supported by this implementation.` (triggered by any `PolicyArns.member.` parameter) and `InvalidInput` / `ProviderId is not supported by this implementation.`
+Send `RoleArn`, `RoleSessionName` and `WebIdentityToken`. `RoleArn` must equal the role's stored ARN **exactly**, path included. Optional parameters include `DurationSeconds`, inline `Policy` and `MinimumSessionTokenSize`. `PolicyArns` and `ProviderId` are rejected with `InvalidInput`.
 
 A non-numeric `DurationSeconds` returns `MalformedInput` with an empty message; a value above the role's `MaxSessionDuration` returns `ValidationError` / `The requested DurationSeconds exceeds the MaxSessionDuration set for this role.` The default is **3600 regardless of the role's own `MaxSessionDuration`**.
 
@@ -391,14 +400,23 @@ aws --endpoint-url http://iam.example.com:7070 --region us-east-1 \
 
 ### Response
 
-The response is AWS's own `AssumeRoleWithWebIdentityResponse` shape. Four elements are worth reading twice:
+The response uses AWS's `AssumeRoleWithWebIdentityResponse` shape:
 
 | Element | Value |
 |---|---|
 | `Audience` | The **effective** audience — `azp` when the token carried one, otherwise `aud`. Omitted when empty. |
 | `AssumedRoleUser.Arn` | `arn:aws:sts::000000000000:assumed-role/<RoleName>/<RoleSessionName>` — note the `sts` service and `assumed-role` resource type, not the role's own `arn:aws:iam::…:role/…`. `AssumedRoleId` is `<RoleId>:<RoleSessionName>`, the role ID being `AROA` plus 17 characters. |
 | `Provider` | The **raw `iss` claim**, scheme included — not the provider ARN. |
-| `PackedPolicySize` | The session policy's size as a percentage of the 2048-byte budget. Omitted **entirely** when no `Policy` was supplied. |
+| `SessionTokenSize` | Length in bytes of the issued `Credentials.SessionToken`. |
+| `SessionTokenUtilization`, deprecated `PackedPolicySize` | Both are `floor(100 × SessionTokenSize / 4096)`. They describe the token, not the inline policy. |
+
+Both assume actions always return all three token-size fields, even without
+a `Policy`. Both accept `MinimumSessionTokenSize`, an optional integer from
+0 to 4096. It does not shrink the natural token; values above its natural
+length pad the token to the requested size rounded up to a multiple of four
+(for example, `1001` produces `1004`). Empty or non-integer input returns
+`MalformedInput`; an integer outside the allowed range returns
+`ValidationError`. The inline session policy still has its separate 2048-byte limit.
 
 ### Using the session credentials
 
@@ -406,7 +424,41 @@ The S3 gateway reads `X-Amz-Security-Token` from the request, resolves the sessi
 
 On the public IAM API there is one extra rule for header-based SigV4 with an `ASIA…` key: `X-Amz-Security-Token` must appear in `SignedHeaders` alongside `host`. Presigned (query) requests need only `host`. Pairing a security token with the root account or any `AKIA…` key is rejected up front with `InvalidClientTokenId`.
 
-Session credentials only work when the S3 gateway is running against the standalone IAM service. Every other IAM backend — `--iam-dir`, LDAP, Vault, FreeIPA, S3 — rejects a session token or an `ASIA…` key outright.
+Session credentials only work when the S3 gateway is running against the standalone IAM service. Other gateway IAM backends reject session credentials.
+
+## Assuming a role with SigV4 credentials
+
+Use `AssumeRole` when the caller already has an IAM user's access key or a
+live role session. Sign for service `sts` in `us-east-1`; include the session
+token when chaining from a role. The root account cannot assume roles.
+
+```bash
+aws --endpoint-url https://iam.example.com:7070 --region us-east-1 \
+    sts assume-role \
+    --role-arn arn:aws:iam::000000000000:role/data-reader \
+    --role-session-name import-job
+```
+
+The target role must trust the caller for `sts:AssumeRole`. A matching
+explicit `Deny` on either the trust or caller policy side wins. In this
+single-account service:
+
+- A trust `Allow` naming the user ARN, session ARN or `AWS: "*"` does not need
+  a separate identity-policy `Allow`.
+- An `Allow` naming the calling session's role ARN does not need a separate
+  identity-policy `Allow`, but the caller's session policy still limits it.
+- An `Allow` delegating to the account (`000000000000` or its root ARN) also
+  needs an identity-policy `Allow` on the target role ARN. This does not
+  permit the root credential itself to assume roles.
+
+Besides `RoleArn` and `RoleSessionName`, the request accepts `DurationSeconds`,
+`ExternalId`, inline `Policy` and `MinimumSessionTokenSize`. The trust and
+caller policies can test `sts:ExternalId` and `sts:RoleSessionName`.
+Duration defaults to 3600 seconds and cannot exceed the role's
+`MaxSessionDuration`; when chaining, the ceiling is also 3600 seconds.
+Managed session policies, session tags, provided contexts and source
+identity are unsupported. MFA parameters cannot be used because the
+service does not provision MFA devices.
 
 ---
 
@@ -497,7 +549,7 @@ Two properties of that intersection are specific to this gateway:
 
 ## GetCallerIdentity
 
-`GetCallerIdentity` is the other STS action the endpoint serves. Unlike `AssumeRoleWithWebIdentity` it **is** authenticated: SigV4 scoped to service `sts` and region `us-east-1`. It takes no parameters beyond `Action` and `Version=2011-06-15`, and it needs no identity policy grant — it never reaches the policy middleware, matching AWS.
+`GetCallerIdentity` is authenticated with SigV4 scoped to service `sts` and region `us-east-1`. It takes no parameters beyond `Action` and `Version=2011-06-15`, and it needs no identity-policy grant.
 
 | Caller | `Arn` | `UserId` | `Account` |
 |---|---|---|---|
@@ -505,7 +557,7 @@ Two properties of that intersection are specific to this gateway:
 | An IAM user | the user's stored ARN | the user's `AIDA…` ID | `000000000000` |
 | Root | `arn:aws:iam::000000000000:root` | `000000000000` | `000000000000` |
 
-It is the quickest way to confirm a freshly minted session works, and it still answers correctly for a session whose role has since been deleted, because the session record carries the role name and ID. An unauthenticated call returns `MissingAuthenticationToken`; an unknown or expired key returns `InvalidClientTokenId` / `The security token included in the request is invalid.` with HTTP 403.
+It is the quickest way to confirm a freshly minted session works. An unauthenticated call returns `MissingAuthenticationToken`; an unknown or expired credential, or a session whose role was deleted, returns `InvalidClientTokenId` with HTTP 403.
 
 ---
 
@@ -515,8 +567,8 @@ It is the quickest way to confirm a freshly minted session works, and it still a
 |---|---|
 | Access key form | `ASIA` followed by 17 characters from `ABCDEFGHIJKLMNOPQRSTUVWXYZ234567` |
 | Secret access key | 40 characters (base64 of 30 random bytes) |
-| Session token | 128 random bytes, base64url-encoded — an opaque value looked up in the IAM service's own session store, not a self-describing token |
-| Lifetime | 900–43200 seconds, default 3600 regardless of the role's `MaxSessionDuration` and further capped by it |
+| Session token | Opaque base64url-encoded random bytes, normally generated from 128 bytes of randomness; optional padding up to 4096 encoded bytes |
+| Lifetime | 900–43200 seconds, default 3600, capped by the role's `MaxSessionDuration` and by 3600 seconds for role chaining |
 | Live sessions per role | 1000, then `Throttling` / `Rate exceeded.` |
 | Session policy size | 2048 bytes |
 
@@ -525,10 +577,10 @@ Expired sessions stop resolving the moment they expire. With the file-backed sto
 Beyond expiry, a few sharp edges are worth knowing before you design around session credentials.
 
 - **A session access key is not a usable identifier, but a session is nameable.** An `ASIA…` key is reported as nonexistent by the gateway's account resolution even while the session is live, so it can never be an ACL grantee or a bucket owner — those are access key IDs, see [Standalone IAM](./Standalone-IAM). A bucket policy names a session by ARN instead: `arn:aws:sts::000000000000:assumed-role/<RoleName>/<RoleSessionName>` covers exactly that one session, and the role's own ARN `arn:aws:iam::000000000000:role/<RoleName>` covers every session of the role — the only way to cover sessions that did not exist when the policy was written, since no wildcard is allowed inside an ARN. The role must exist; the session name is not checked for existence but must satisfy the `RoleSessionName` grammar. See [Bucket Policies](./Bucket-Policies) for the accepted principal forms.
-- **Deleting the role does not invalidate live sessions' authentication.** Such a session keeps authenticating and `GetCallerIdentity` keeps working, but it carries no identity policies, so every policy-gated action denies. Deleting and recreating a role with the same name does not let old sessions inherit the new role's policies — the session records the role's ID and ARN and requires both to still match.
+- **Deleting the role invalidates its sessions.** IAM/STS returns HTTP 403 `InvalidClientTokenId`, including for `GetCallerIdentity` and `AssumeRole`. When the gateway next resolves the session, S3 returns HTTP 403 `InvalidAccessKeyId` for signed headers, presigned URLs and POST forms. A cached signing key can delay this on S3; see [IAM cache and debugging](./Global-Options#iam-cache-and-debugging). Recreating the role under the same name does not revive old sessions: the role ID and ARN must still match. A session already issued for a different role through chaining is not revoked by deleting the caller's original role.
 - **There are no session tags.** `AssumeRoleWithWebIdentity` has no `Tags` or `TransitiveTagKeys` parameter, so `aws:PrincipalTag/<key>` for a session resolves to the **assumed role's** tags, for the session's whole lifetime.
 - **Browser POST uploads need an explicit token condition.** A POST-Object form built with session credentials must include a matching `x-amz-security-token` condition in its policy document, or the upload is rejected. Only `file`, `policy`, `x-amz-signature` and `x-ignore-*` fields are exempt from policy coverage, because the POST signature covers **only** the base64 policy document — an uncovered token field would be entirely unbound, and anyone could swap in another session's token. AWS SDK POST presigners emit the condition; hand-written forms usually do not.
-- **`AssumeRole`, `AssumeRoleWithSAML`, `GetSessionToken` and `GetFederationToken` do not exist here.** Only `AssumeRoleWithWebIdentity` and `GetCallerIdentity` are implemented. Calling another STS action with a normal SDK yields `SignatureDoesNotMatch` / `Credential should be scoped to correct service: 'iam'.` with HTTP 400, because the request falls through to the IAM authentication path before the action is ever looked up.
+- **`AssumeRoleWithSAML`, `GetSessionToken` and `GetFederationToken` are unsupported.** Calling an unsupported STS action with a normal SDK yields `SignatureDoesNotMatch` / `Credential should be scoped to correct service: 'iam'.` with HTTP 400, because it falls through to the IAM authentication path.
 
 ---
 
@@ -585,10 +637,10 @@ Export the returned `AccessKeyId`, `SecretAccessKey` and `SessionToken` as `AWS_
 | `InvalidIdentityToken: The web identity token provided could not be validated…` | Issuer mismatch, condition failure, audience not in `ClientIDList`, or a bad signature | Decode the token and compare `iss` to the registered URL exactly (scheme, case and trailing slash all matter), and the effective audience to `ClientIDList` |
 | `InvalidIdentityToken: Couldn't retrieve verification key…` | The discovery document or JWKS could not be fetched: DNS, egress blocking, a blocked private address, a disallowed URL scheme, issuer mismatch, TLS/thumbprint failure, too many redirects, a response over 1 MiB, or over 100 keys of one type | Fetch the discovery URL from the IAM host and compare `issuer` exactly, including scheme and port. For an intended internal IdP, verify the endpoint-policy flags and egress policy; keep TLS verification enabled whenever possible |
 | `InvalidAction: Could not find operation … for version …` | Wrong `Version`: IAM actions need `2010-05-08`, STS actions need `2011-06-15` | Use an SDK, or set `Version` correctly. A missing `Version` is reported as `NO_VERSION_SPECIFIED` |
-| `InvalidAccessKeyId` from the S3 gateway with an `ASIA…` key | No session token was sent | Set `AWS_SESSION_TOKEN`, and include `X-Amz-Security-Token` in `SignedHeaders` for header auth |
-| `InvalidToken: The provided token is malformed or otherwise invalid.` (HTTP 400) | The session token is wrong, or the session expired | Assume the role again |
+| `InvalidAccessKeyId` from the S3 gateway with an `ASIA…` key | No session token was sent, the session expired, or its role was deleted or recreated | Set `AWS_SESSION_TOKEN`; if the session expired or its role changed, assume an existing role again |
+| `InvalidToken: The provided token is malformed or otherwise invalid.` (HTTP 400) | The supplied session token does not match the live session | Check that `AWS_SESSION_TOKEN` belongs to the access key |
 | `InvalidToken` for every request made with an `ASIA…` key | The S3 gateway is running a built-in IAM backend, not the standalone service — no other backend can mint or resolve a session | Session credentials require `--iam-standalone-endpoint`; see [Standalone IAM Setup](./Standalone-IAM-Setup) |
-| A session authenticates but every action is denied | The role was deleted, or deleted and recreated with a new role ID | Recreate the role and assume it again — old sessions never adopt the new role |
+| A session returns `InvalidClientTokenId` (IAM/STS) or `InvalidAccessKeyId` (S3) after a role was deleted | The session no longer has a matching role ID and ARN | Assume an existing role again; recreating the old name does not revive the session |
 
 ---
 

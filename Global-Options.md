@@ -20,6 +20,7 @@ environment variables to `true`, for example `VGW_QUIET=true`.
   - [LDAP backend](#ldap-backend)
   - [HashiCorp Vault backend](#hashicorp-vault-backend)
   - [S3-backed IAM](#s3-backed-iam)
+  - [Azure Blob-backed IAM](#azure-blob-backed-iam)
   - [FreeIPA backend](#freeipa-backend)
   - [IAM cache and debugging](#iam-cache-and-debugging)
 - [S3 behavior and limits](#s3-behavior-and-limits)
@@ -92,6 +93,28 @@ The `--webui-iam-gateways` URLs are never auto-detected because the IAM service 
 The `--webui-path-prefix` option mounts the WebUI under a specified path prefix on the dedicated WebUI port, useful when the WebUI is served behind a reverse proxy that expects a path prefix. The `--webui-s3-prefix` option also mounts the WebUI directly on every S3 listener and does not require a separate `--webui` listener; both listener forms may be enabled together. WebUI routes are registered before S3 routes, so a prefix such as `/ui` masks an S3 bucket named `ui`.
 ***
 ```
+   --webui-oidc-issuer value                enable WebUI OIDC single sign-on [$VGW_WEBUI_OIDC_ISSUER]
+   --webui-oidc-client-id value             public OIDC client ID [$VGW_WEBUI_OIDC_CLIENT_ID]
+   --webui-oidc-role-arn value              default role assumed by WebUI SSO [$VGW_WEBUI_OIDC_ROLE_ARN]
+   --webui-oidc-role-claim value            ID-token claim containing role ARN(s) [$VGW_WEBUI_OIDC_ROLE_CLAIM]
+   --webui-oidc-scopes value                OIDC scopes including openid (default: "openid profile email") [$VGW_WEBUI_OIDC_SCOPES]
+   --webui-oidc-label value                 SSO sign-in button label (default: "Sign in with SSO") [$VGW_WEBUI_OIDC_LABEL]
+   --webui-oidc-session-duration value      requested SSO session lifetime in seconds [$VGW_WEBUI_OIDC_SESSION_DURATION]
+   --webui-oidc-redirect-uri value           OIDC redirect URI [$VGW_WEBUI_OIDC_REDIRECT_URI]
+   --webui-oidc-allow-http                  allow an HTTP OIDC issuer for testing (default: false) [$VGW_WEBUI_OIDC_ALLOW_HTTP]
+```
+These options configure WebUI single sign-on and are sent to the browser;
+they must not contain secrets. `--webui-oidc-issuer` requires
+`--webui-iam-gateways` and a matching OIDC provider and role in standalone
+IAM. Supply at least one of `--webui-oidc-role-arn` or
+`--webui-oidc-role-claim`. The redirect URI must be on the WebUI's origin;
+scopes must include `openid`. The session duration is 900–43200 seconds,
+subject to the role's maximum; `0` uses the IAM service's 3600-second
+default. `--webui-oidc-allow-http` is for testing only, and the IAM service
+must separately allow the same HTTP issuer. See [WebGUI SSO](./WebGUI#single-sign-on-sso)
+for configuration details.
+***
+```
    --website value                         enable static website hosting endpoint on the specified listen address (e.g. ':8080'; same forms as --port; can be specified multiple times; requires --website-domain) [$VGW_WEBSITE_PORT]
    --website-domain value                  base domain for website virtual-host routing (e.g. 'example.com'); host 'blog.example.com' serves bucket 'blog', host 'example.com' serves bucket 'example.com'; when omitted the full hostname is used as the bucket name (catch-all mode, buckets named as FQDNs) [$VGW_WEBSITE_DOMAIN]
    --website-cert value                    TLS cert file for website endpoint (defaults to --cert value when website is enabled) [$VGW_WEBSITE_CERT]
@@ -160,6 +183,36 @@ https://<VGW_ENDPOINT>/<bucket>
 ```
 The `--disable-acl` option disables all bucket ACL (Access Control List) processing in the gateway. When set, all ACL-related request headers are ignored and no ACL enforcement is performed. This option is useful for backends that do not support storing ACL metadata.
 
+### Region handling
+
+By default, SigV4 requests must use `--region` (`VGW_REGION`, default
+`us-east-1`), except that `ListBuckets` also accepts `us-east-1`. Set
+`--allow-any-region` (`VGW_ALLOW_ANY_REGION`, off by default) to accept
+header signatures, presigned URLs and POST signatures for any region on
+S3 and admin endpoints. Signatures are still verified using the client's
+signing region. `CreateBucket` can then use any `LocationConstraint` or
+omit it. The gateway still reports its configured region and uses it for
+the `ListBuckets` `bucket-region` filter. IAM and STS still sign in `us-east-1`.
+
+### Bucket listing scope
+
+`--list-buckets-scope` (`VGW_LIST_BUCKETS_SCOPE`) controls what `ListBuckets`
+returns to non-admin callers using a gateway IAM backend without identity
+policies:
+
+| Value | Returned buckets |
+|---|---|
+| `owned` (default) | Only buckets owned by the caller |
+| `accessible` | Owned buckets and buckets whose ACL or policy grants the caller `s3:ListBucket` on at least part of the bucket; public grants alone do not count |
+| `all` | Every bucket, without granting access to its contents |
+
+`accessible` reads the policy of each unowned bucket on every listing.
+With standalone IAM, only `owned` is accepted; [standalone IAM listing
+rules](./Standalone-IAM#bucket-listing) determine the result.
+The [S3 proxy without a metadata bucket](./S3-Backend#behaviour-when-not-configured)
+returns upstream results without ownership or access filtering after the
+caller is authorized to list buckets.
+
 ## Request and audit logging
 
 ```
@@ -181,6 +234,17 @@ The admin-access-log option records admin API requests whether those routes shar
    --log-webhook-url value                 webhook url to send the audit logs [$WEBHOOK, $VGW_LOG_WEBHOOK_URL]
 ```
 The log-webhook-url is optional. When defined, the server sends S3 access log entries to the provided webhook URL formatted as JSON. This option can also be set through the `WEBHOOK` or `VGW_LOG_WEBHOOK_URL` environment variables. It is mutually exclusive with `--access-log`; `--admin-access-log` can still be enabled because the webhook does not carry admin records. See [Webhook](./Webhook-log-entries) for more details and log format.
+
+Set `--client-ip-header` (`VGW_CLIENT_IP_HEADER`) to `X-Forwarded-For`
+or `X-Real-Ip` to log the original client address behind a proxy. This
+requires `--trusted-proxies` (`VGW_TRUSTED_PROXIES`), a comma-separated
+list of proxy IP addresses, CIDRs, or `unix` for Unix-socket peers.
+Headers from untrusted peers are ignored. For `X-Forwarded-For` the
+gateway walks the chain from right to left, skipping trusted hops.
+It uses the first untrusted hop, or the leftmost address if all hops
+are trusted. Unusable header values fall back to the socket peer.
+This affects logging, not the peer address used by `aws:SourceIp`
+conditions. Configure only proxies you operate and trust.
 
 ## Socket permissions and health checks
 
@@ -235,18 +299,21 @@ the first configured backend in the following precedence order wins:
 
 | Precedence | Backend | Activation option | Related options |
 |---:|---|---|---|
-| 1 | Standalone IAM service | `--iam-standalone-endpoint` | `--iam-standalone-*`; common cache options are ignored |
+| 1 | Standalone IAM service | `--iam-standalone-endpoint` | `--iam-standalone-*`, `--iam-cache-disable`, and `--iam-cache-ttl` |
 | 2 | Internal file store | `--iam-dir` | Common `--iam-cache-*` options |
 | 3 | LDAP | `--iam-ldap-url` | `--iam-ldap-*`, common cache options, and `--iam-debug` |
 | 4 | S3-backed IAM | `--s3-iam-endpoint` | `--s3-iam-*`, common cache options, and `--iam-debug` |
-| 5 | HashiCorp Vault | `--iam-vault-endpoint-url` | `--iam-vault-*` and common cache options |
-| 6 | FreeIPA | `--ipa-host` | `--ipa-*` and common cache options |
+| 5 | Azure Blob-backed IAM | `--iam-azure-container` | `--iam-azure-*` and common cache options |
+| 6 | HashiCorp Vault | `--iam-vault-endpoint-url` | `--iam-vault-*` and common cache options |
+| 7 | FreeIPA | `--ipa-host` | `--ipa-*` and common cache options |
 
 When none of these activation options is set, the gateway runs in
 single-account mode and accepts only the root credentials configured by
 `--access` and `--secret`.
 
-The S3 gateway's local IAM cache is enabled by default for the built-in IAM backends. It is not used when `--iam-standalone-endpoint` selects the standalone IAM backend; the `--iam-cache-*` options have no effect in that mode. Cache configuration is described in [IAM cache and debugging](#iam-cache-and-debugging).
+The S3 gateway caches IAM lookups by default. Standalone IAM uses separate
+caches for derived signing keys and identity-policy decisions; see
+[IAM cache and debugging](#iam-cache-and-debugging).
 
 ### Standalone IAM service backend
 
@@ -324,6 +391,21 @@ The Vault IAM options enable the HashiCorp Vault IAM service with accounts store
 ```
 The S3 IAM service is similar to the internal IAM service, but instead stores the account information JSON encoded in an S3 object. This should use a bucket that is not accessible to general users when using s3 backend to prevent access to account credentials. This IAM service is added for convenience, but is not considered as secure or scalable as a dedicated IAM service. See [Multi-Tenant](./Multi-Tenant#iam-s3) for more details.
 
+### Azure Blob-backed IAM
+
+Azure Blob-backed IAM stores gateway account records in a dedicated Azure
+container. Create the container before starting the gateway and grant it
+read and write access. This IAM backend can be used with any object storage
+backend and does not provide the standalone IAM Query API or identity policies.
+
+| Flag | Environment variable | Purpose |
+|---|---|---|
+| `--iam-azure-container` | `VGW_IAM_AZURE_CONTAINER` | Container name; enables this backend |
+| `--iam-azure-account` | `VGW_IAM_AZURE_ACCOUNT_NAME` | Storage account name |
+| `--iam-azure-access-key` | `VGW_IAM_AZURE_ACCESS_KEY` | Storage account key |
+| `--iam-azure-sas-token` | `VGW_IAM_AZURE_SAS_TOKEN` | SAS token as an alternative to the account key |
+| `--iam-azure-url` | `VGW_IAM_AZURE_ENDPOINT` | Custom Azure Blob service endpoint; defaults to `https://<account>.blob.core.windows.net/` |
+
 ### FreeIPA backend
 
 ***
@@ -343,11 +425,56 @@ The ipa options will enable the [FreeIPA](https://www.freeipa.org) IAM service. 
    --iam-cache-disable                     disable local iam cache (default: false) [$VGW_IAM_CACHE_DISABLE]
    --iam-cache-ttl value                   local iam cache entry ttl (seconds) (default: 120) [$VGW_IAM_CACHE_TTL]
    --iam-cache-prune value                 local iam cache cleanup interval (seconds) (default: 3600) [$VGW_IAM_CACHE_PRUNE]
+   --iam-standalone-policy-cache-ttl value identity-policy decision TTL (seconds) (default: 5) [$VGW_IAM_STANDALONE_POLICY_CACHE_TTL]
    --iam-debug                             enable IAM debug output (default: false) [$VGW_IAM_DEBUG]
 ```
-The IAM cache is intended to ease the load on the IAM service and increase the Gateway performance by caching accounts and credentials for the TTL time interval. Disabling this will cause a request to the configured IAM service for each incoming request to retrieve the corresponding account credentials. The cache is enabled by default. The TTL specifies how long to cache credentials, and the prune value determines the interval for expired entries to be removed from the cache. Increasing the TTL may lessen the load on the IAM service backend, but may have out of date account info until the next interval. Increasing the prune value may reduce memory use at the cost of added CPU to check cache expirations. See [Multi-Tenant](./Multi-Tenant#iam-cache) for more details. These options have no effect when `--iam-standalone-endpoint` is set; the standalone IAM backend is never cache-wrapped. `--iam-debug` only instruments the LDAP and S3 IAM backends, and produces no output unless `--log-level` is set to something other than `silent`.
+The common cache stores accounts and credentials for `--iam-cache-ttl`;
+`--iam-cache-prune` controls cleanup of expired entries. Standalone IAM
+instead uses `--iam-cache-ttl` for derived signing keys (not raw secrets)
+and `--iam-standalone-policy-cache-ttl` for identity-policy decisions.
+Policy cache hits require the same identity, actions, resource and relevant
+request condition values. Standalone caches are size-bounded and do not
+use `--iam-cache-prune`. A zero TTL disables the corresponding standalone
+cache; `--iam-cache-disable` disables both. Cached keys and decisions can
+delay revocation or policy updates until expiry.
+
+`--iam-debug` only instruments the LDAP and S3 IAM backends and requires a
+`--log-level` other than `silent`.
 
 ## S3 behavior and limits
+
+### Bandwidth limits
+
+Ingress and egress use independent aggregate limits shared by all S3
+listeners in a gateway instance, not by a cluster or per user. Excess
+traffic waits rather than being rejected. Shaping is below TLS and before
+authentication, so it also affects handshakes and health checks on those
+listeners. Limits are lifted while the gateway drains during graceful
+shutdown.
+
+| Flag | Environment variable |
+|---|---|
+| `--ingress-bandwidth-limit` | `VGW_INGRESS_BANDWIDTH_LIMIT` |
+| `--ingress-bandwidth-burst` | `VGW_INGRESS_BANDWIDTH_BURST` |
+| `--egress-bandwidth-limit` | `VGW_EGRESS_BANDWIDTH_LIMIT` |
+| `--egress-bandwidth-burst` | `VGW_EGRESS_BANDWIDTH_BURST` |
+
+Rates default to unlimited (`0`). Nonzero rates need explicit units
+(e.g. `500MiB`, `1GB`, `10Gbit` per second) and must be between 64 KiB/s
+and 1 TiB/s. Use `B` for bytes and `bit` for bits. A burst is the amount
+that can be transferred back-to-back after an idle period; explicit
+values range from 32 KiB to 2 GiB minus one byte. When omitted, the burst
+is 10 ms of traffic, bounded between 64 KiB and 1 MiB.
+
+### SSE-C transport security
+
+The gateway requires HTTPS for requests carrying SSE-C headers. Set
+`--disable-sse-c-tls-enforcement` (`VGW_DISABLE_SSE_C_TLS_ENFORCEMENT`)
+to allow SSE-C over plaintext HTTP only on a trusted network. This
+override does not add SSE-C support to a backend; see the [S3 API reference](./S3-API-reference#sse-c)
+for backend and operation restrictions.
+
+### Request behavior
 
 ```
    --readonly                                      allow only read operations across all the gateway (default: false) [$VGW_READ_ONLY]
@@ -363,7 +490,15 @@ The disable-strict-bucket-names option allows for more relaxed bucket naming con
    --mp-max-parts value                            maximum number of parts allowed in a multipart upload (default: 10000) [$VGW_MP_MAX_PARTS]
    --copy-object-threshold value                   maximum allowed source object size in bytes for CopyObject; objects larger than this are rejected (default: 5368709120) [$VGW_COPY_OBJECT_THRESHOLD]
 ```
-The `--mp-max-parts` option sets the maximum number of parts allowed in a multipart upload. The default of 10,000 matches the AWS S3 limit. The `--copy-object-threshold` option sets the maximum source object size in bytes for the CopyObject API; requests to copy objects larger than this threshold will be rejected. The default is 5 GiB (5,368,709,120 bytes), matching the AWS S3 limit for single-operation CopyObject.
+`--mp-max-parts` sets the maximum number of parts allowed in a multipart
+upload. The default of 10,000 matches the AWS S3 limit.
+
+`--copy-object-threshold` limits the source object size for `CopyObject`
+on the POSIX, ScoutFS, and Azure backends. On POSIX and ScoutFS it also
+limits the number of bytes copied by `UploadPartCopy`, not the total size
+of the source object when a range is requested. The value must be positive
+and defaults to 5 GiB (5,368,709,120 bytes). The S3 proxy uses the upstream
+service's copy limits instead.
 
 ## Metrics
 
@@ -411,4 +546,4 @@ The help option prints the command usage and exits.
 ***
 Global options must be given before the subcommand, as in `versitygw <global options> iam <iam options>`; one placed after `iam` is rejected with `Incorrect Usage: flag provided but not defined`.
 
-The `iam` command uses these global options: `--access` and `--secret` (both required here, supplying the IAM service root credentials), `--port` (defaults to `:7070` and sets the public IAM API listen addresses), `--cert` and `--key`, `--max-connections` and `--max-requests`, `--cors-allow-origin`, `--health`, `--socket-perm`, `--keep-alive`, `--quiet`, `--log-level`, `--debug`, `--pprof`, `--region` (which only seeds the WebUI region selector, since the IAM and STS APIs always sign in `us-east-1`), and the WebUI options `--webui`, `--webui-cert`, `--webui-key`, `--webui-no-tls`, `--webui-path-prefix`, `--webui-gateways`, `--webui-admin-gateways` and `--webui-iam-gateways`. Every other global option is accepted but silently ignored, including `--iam-dir`, the other IAM backend options and `--webui-s3-prefix`. The command's own options (`--dir`, the `--vault-*` set, the `--private-*` set, `--disable-oidc-thumbprint-autofetch`, `--oidc-allow-private-endpoints`, `--oidc-allow-insecure-transport`, and `--quiet`) are documented in [Standalone-IAM-Setup](./Standalone-IAM-Setup).
+The `iam` command uses these global options: `--access` and `--secret` (both required here, supplying the IAM service root credentials), `--port` (defaults to `:7070` and sets the public IAM API listen addresses), `--cert` and `--key`, `--max-connections` and `--max-requests`, `--cors-allow-origin`, `--health`, `--socket-perm`, `--keep-alive`, `--quiet`, `--log-level`, `--debug`, `--pprof`, `--region` (which only seeds the WebUI region selector, since the IAM and STS APIs always sign in `us-east-1`), `--client-ip-header` and `--trusted-proxies`, and the WebUI options `--webui`, `--webui-cert`, `--webui-key`, `--webui-no-tls`, `--webui-path-prefix`, `--webui-gateways`, `--webui-admin-gateways`, `--webui-iam-gateways` and the [`--webui-oidc-*` options](./WebGUI#single-sign-on-sso). S3-only options, including `--iam-dir`, the gateway IAM backend and cache options, and `--webui-s3-prefix`, have no effect here. The command's own options are documented in [Standalone-IAM-Setup](./Standalone-IAM-Setup).

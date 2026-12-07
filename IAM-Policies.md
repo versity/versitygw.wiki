@@ -5,7 +5,7 @@
 
 The entire policy-management surface is eight inline-policy actions — `PutUserPolicy`, `GetUserPolicy`, `DeleteUserPolicy`, `ListUserPolicies` and the four `…RolePolicy` equivalents. There are no policy ARNs, no versioning, no attach/detach, no permissions boundaries and no groups: `CreatePolicy`, `AttachUserPolicy`, `CreateGroup`, `SimulatePrincipalPolicy` and the rest are absent from the router, so calling one returns `InvalidAction`, HTTP 400, `Could not find operation CreatePolicy for version 2010-05-08`. [IAM API](./IAM-API) has the full inventory of what is and is not routed; [Incompatibilities with AWS S3](./Incompatibilities-With-AWS-S3) frames the AWS contrast.
 
-Managed _session_ policies are rejected explicitly rather than ignored: any `PolicyArns.member.N` on `AssumeRoleWithWebIdentity` returns `InvalidInput`, HTTP 400, `PolicyArns is not supported by this implementation.`
+Managed _session_ policies are rejected explicitly rather than ignored: `PolicyArns.member.N` is not supported by either `AssumeRole` or `AssumeRoleWithWebIdentity`.
 
 A role's trust policy (`AssumeRolePolicyDocument`) is a different document type with a different grammar — see [STS & Web Identity](./STS-Web-Identity).
 
@@ -138,7 +138,7 @@ An identity policy also governs the IAM control plane, where the action string i
 
 `aws:RequestTag/<key>` and `aws:TagKeys` are populated from the request's `Tags` parameter for `iam:CreateUser`, `iam:CreateRole`, `iam:TagUser`, `iam:TagRole`, `iam:CreateOpenIDConnectProvider` and `iam:TagOpenIDConnectProvider`; `iam:UntagUser`, `iam:UntagRole` and `iam:UntagOpenIDConnectProvider` supply keys with no values and so populate `aws:TagKeys` alone. That is what lets a tag-scoped `Condition` govern which tags a caller may **set or remove**, not only which tags a caller may create an entity with. A malformed `Tags`/`TagKeys` parameter leaves these keys unpopulated here; the controller rejects the request with the specific tag error afterwards.
 
-The two STS actions, `sts:AssumeRoleWithWebIdentity` and `sts:GetCallerIdentity`, are **exempt from identity-policy enforcement** and reach the controller directly, matching real AWS. `sts:` is the only vendor prefix allowed in a _trust_ policy (see [STS & Web Identity](./STS-Web-Identity)), but writing `sts:` actions into an identity policy has no effect.
+`sts:AssumeRoleWithWebIdentity` and `sts:GetCallerIdentity` are **exempt from identity-policy enforcement**. Signed `sts:AssumeRole` is different: an applicable identity-policy `Deny` overrides a trust `Allow`, and trust delegated to the account requires an identity-policy `Allow` for `sts:AssumeRole` on the target role ARN. See [Assuming a role with SigV4 credentials](./STS-Web-Identity#assuming-a-role-with-sigv4-credentials) for direct trust and role chaining.
 
 The root account bypasses identity-policy evaluation entirely on both the IAM control plane and the S3 data plane. Root never needs a policy and cannot be restricted by one.
 
@@ -212,7 +212,7 @@ So if one user suddenly cannot do anything at all, suspect one broken statement 
 
 ## Session credentials
 
-Temporary credentials minted by `AssumeRoleWithWebIdentity` (access key IDs prefixed `ASIA…`) draw their permissions from the **role's** inline policies, not from any user. If the call supplied a `Policy` parameter, that session policy is evaluated as its own document with the same grammar and semantics, and the two are intersected:
+Temporary credentials minted by `AssumeRole` or `AssumeRoleWithWebIdentity` (access key IDs prefixed `ASIA…`) draw their identity permissions from the **assumed role's** inline policies, not from any user. If the call supplied a `Policy` parameter, that session policy is evaluated as its own document with the same grammar and semantics, and the two are intersected:
 
 ```
 effective = (role identity policies  ∪  bucket policy)  ∩  session policy

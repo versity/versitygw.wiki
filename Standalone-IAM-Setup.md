@@ -197,8 +197,8 @@ The parser accepts every global option on the `iam` command, but most of them co
 | Website hosting | all `--website-*`, and `--webui-s3-prefix` |
 | Event notifications | all `--event-*` |
 | Metrics | all `--metrics-*` |
-| Built-in IAM backends | `--iam-dir`, all `--iam-ldap-*`, all `--iam-vault-*`, all `--ipa-*`, all `--s3-iam-*`, `--iam-cache-*`, `--iam-debug` |
-| Standalone IAM client | all `--iam-standalone-*` |
+| Built-in IAM backends | `--iam-dir`, all `--iam-ldap-*`, all `--iam-vault-*`, all `--ipa-*`, all `--s3-iam-*`, all `--iam-azure-*`, `--iam-debug` |
+| Standalone IAM client and gateway caches | all `--iam-standalone-*` and `--iam-cache-*`; configure these on the S3 gateway |
 
 Passing the gateway's `--iam-dir` to the `iam` command is a common mistake: it is accepted and ignored, and the service then fails with `no IAM storer config specified` because the subcommand's own `--dir` was never set.
 

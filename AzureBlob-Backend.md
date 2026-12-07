@@ -6,18 +6,25 @@ versitygw [global options] azure [command options]
 ```
 
 # Args
-The gateway uses the official Azure SDK for access to Azure Blob Storage. This allows the gateway to automatically detect authentication  credentials and service URLs when running within an Azure instance. When running outside of an Azure instance, the following options can be used to supply authentication credentials to the gateway.
 
-***
 ```
-   --account value, -a value      azure account name
-   --access-key value, -k value   azure account key
-   --sas-token value, --st value  azure blob storage SAS token
-   --url value, -u value          azure service URL
+   --account value, -a value      azure account name [$AZ_ACCOUNT_NAME]
+   --access-key value, -k value   azure account key [$AZ_ACCESS_KEY]
+   --sas-token value, --st value  azure blob storage SAS token [$AZ_SAS_TOKEN]
+   --url value, -u value          azure service URL [$AZ_ENDPOINT]
    --copy-sas-version value       service version used to sign the copy-source SAS for server-side copy [$AZ_COPY_SAS_VERSION]
+   --meta-container value         separate container for bucket settings [$AZ_META_CONTAINER]
 ```
-The authentication to Azure Blob Storage can use either `--access-key` or `--sas-token`. The storage account can be specified with `--account`. If `--url` is not specified, the default `https://<account>.blob.core.windows.net/` will be used.
-***
+
+The gateway uses `--sas-token` if supplied, then a shared key if both
+`--account` and `--access-key` are set. Otherwise it uses the Azure SDK's
+`DefaultAzureCredential` chain, which can use environment credentials,
+workload identity, managed identity, or an Azure CLI login.
+
+Set `--url` (`AZ_ENDPOINT`) to the Blob Storage service URL, for example
+when using Azurite or a sovereign cloud. If no URL is set, `--account`
+(`AZ_ACCOUNT_NAME`) supplies the name for `https://<account>.blob.core.windows.net/`.
+The credential chain does not discover the storage endpoint.
 
 # CopyObject
 
@@ -119,7 +126,9 @@ request.
 
 ## Bucket Metadata
 
-S3 bucket-level properties are stored as Azure container metadata. Each property is base64-encoded and stored under a reserved key:
+By default, S3 bucket-level properties are stored as base64-encoded Azure
+container metadata under reserved keys, subject to Azure's 8 KiB container
+metadata limit:
 
 | Metadata Key | Description |
 |---|---|
@@ -127,8 +136,24 @@ S3 bucket-level properties are stored as Azure container metadata. Each property
 | `Ownership` | Bucket ownership setting |
 | `Tags` | Bucket tags (JSON) |
 | `Policy` | Bucket policy (JSON) |
-| `Cors` | CORS configuration (JSON) |
+| `Cors` | CORS configuration (XML) |
+| `Website` | Website configuration (compressed XML) |
 | `Bucketlock` | Object lock configuration (JSON) |
+
+Set `--meta-container` (`AZ_META_CONTAINER`) to store bucket ACLs, policies,
+CORS, website configuration and tags as separate blobs instead. Ownership
+controls and Object Lock configuration stay in each bucket's container
+metadata. Choose a dedicated container name that is not an existing S3
+bucket. The gateway creates it if missing, hides it from listings, and
+blocks S3 access to it.
+
+Existing settings remain readable: the gateway checks the metadata blob
+first and falls back to the bucket's container metadata if the blob is
+missing. A write moves that setting to the metadata container. Give the
+gateway permission to read container properties and to read, write and
+delete these blobs (and create the container if needed). Configure every
+replica to use the same container. Avoid mixing instances with and without
+the setting during a rollout, and keep the setting on subsequent upgrades.
 
 ## Object Metadata
 

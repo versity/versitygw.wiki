@@ -1,6 +1,6 @@
 ## What the standalone IAM service is
 
-`versitygw iam` runs an AWS-compatible IAM Query API as its own process, separate from the S3 gateway. It serves 41 actions — 39 IAM actions plus `AssumeRoleWithWebIdentity` and `GetCallerIdentity` from STS — over SigV4-authenticated HTTP, so it is driven with the ordinary `aws iam` and `aws sts` CLI commands and with any standard AWS SDK. It stores users, IAM roles, access keys, inline policies, OpenID Connect providers and STS sessions in either a file-backed directory or HashiCorp Vault. Permissions come from identity policies evaluated per request, credentials can be minted for a federated OIDC identity rather than handed out by an administrator, and the S3 gateway becomes a pure enforcement point that stores no credentials at all.
+`versitygw iam` runs an AWS-compatible IAM Query API as its own process, separate from the S3 gateway. It serves 39 IAM actions plus three STS actions: `AssumeRole`, `AssumeRoleWithWebIdentity` and `GetCallerIdentity`. Use the ordinary `aws iam` and `aws sts` CLI commands or an AWS SDK. Requests use SigV4 except for `AssumeRoleWithWebIdentity`, which presents an OIDC ID token instead. It stores users, IAM roles, access keys, inline policies, OpenID Connect providers and STS sessions in either a file-backed directory or HashiCorp Vault. Permissions come from identity policies evaluated per request, credentials can be minted for a federated OIDC identity rather than handed out by an administrator, and the S3 gateway becomes a pure enforcement point that stores no credentials at all.
 
 This is a different thing from the **built-in IAM backends** — `--iam-dir`, LDAP, Vault, FreeIPA and S3 (see [Multi-Tenant](./Multi-Tenant)). Those are account directories that the S3 gateway reads directly, in-process. They hold a flat list of accounts, each keyed by its access key and carrying a secret, a role tier and a POSIX uid/gid. They have no policy language of their own, no notion of an IAM role, no federation, and no API: accounts are created and listed through versitygw's own [Admin APIs](./Admin-APIs) or the [WebGUI](./WebGUI).
 
@@ -47,7 +47,7 @@ The S3 gateway never learns a user's secret access key and never sees a policy d
 
 Last-used metadata — an access key's `GetAccessKeyLastUsed`, or, for a session, its role's `RoleLastUsed` — is recorded on `evaluate-policy` and deliberately not on `derive-signing-key`, which the gateway makes *before* it has verified the request's signature.
 
-- **Revocation is immediate.** The standalone backend is never cache-wrapped, so deactivating a key, deleting it, or deleting the user takes effect on the caller's very next request.
+- **Gateway caches can delay revocation.** The S3 gateway caches derived signing keys and identity-policy decisions, not raw secrets. Disabling, deleting or changing an identity may take time to affect S3 requests that hit these caches. See [IAM cache and debugging](./Global-Options#iam-cache-and-debugging) for TTLs and how to disable caching.
 - **The gateway fails closed.** If the IAM service is unreachable, S3 requests return `InternalError` rather than being allowed through.
 
 There are three deployment shapes:
@@ -70,6 +70,7 @@ Commands, flags, storage backends, certificate generation, protocol versioning, 
 | Identity (inline) policies | Yes | No |
 | IAM roles | Yes | No |
 | Federation / OIDC | Yes, via `AssumeRoleWithWebIdentity` | No |
+| Assume a role with SigV4 credentials | Yes, via `AssumeRole` | No |
 | Access key management | Keys are separate objects, up to 2 per user, rotated and deactivated independently | The account *is* the access key |
 | Account role tiers (`admin` / `user` / `userplus`) | None — every account is a plain user | Yes |
 | Bucket ownership | Fixed: every bucket is owned by root | Per creator |
@@ -242,7 +243,7 @@ Anything outside the policy is denied, and the message names the identity ARN an
 ## See also
 
 - [Standalone IAM Setup](./Standalone-IAM-Setup) — flags, storage, private endpoint, startup errors
-- [IAM API Reference](./IAM-API) — per-action reference for all 41 actions
+- [IAM API Reference](./IAM-API) — per-action reference
 - [Identity Policies](./IAM-Policies) — policy format, S3 actions, evaluation order
 - [Policy Conditions](./Policy-Conditions) — operators, keys, absence semantics
 - [STS & Web Identity](./STS-Web-Identity) — OIDC providers, trust policies, sessions

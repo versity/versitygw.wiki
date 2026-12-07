@@ -120,7 +120,7 @@ For running the service, its storage, the mutual TLS material and the full optio
 The IAM cache is intended to ease the load on the IAM service and increase the Gateway performance by caching accounts and credentials for the TTL time interval. Disabling this will cause a request to the configured IAM service for each incoming request in order to retrieve the corresponding account credentials. The cache is enabled by default. The TTL specifies how long to cache credentials, and the prune value determines the interval for expired entries to be removed from the cache. Increasing the TTL may lessen the load on the IAM service backend, but will increase the time the gateway will have out of date account info until the next interval. Decreasing the prune interval may reduce memory use at the cost of added CPU to check cache expirations.
 
 > [!NOTE]
-> These flags have no effect under `--iam-standalone-endpoint`: the standalone backend is never cache-wrapped, because the cache implements only plain account lookup and would strip the signing-key and policy-evaluation interfaces the gateway needs. Every request therefore makes live calls — the upside being that deactivating or deleting an access key takes effect on the next request rather than at the end of a TTL.
+> With `--iam-standalone-endpoint`, the gateway caches derived signing keys and policy decisions instead of account secrets. The TTLs can delay revocation and policy changes. See [IAM cache and debugging](./Global-Options#iam-cache-and-debugging) for the standalone cache settings.
 
 ### IAM debug mode
 The debug log mode for IAM can be enabled with:

@@ -51,14 +51,17 @@ file-based options.
 | `--chgid` | Disabled | Set ownership of new paths from the IAM account GID |
 | `--projectid` | Disabled | Set the ScoutFS project ID from the IAM account ProjectID |
 | `--bucketlinks` | Disabled | Include top-level directory symlinks in bucket discovery |
+| `--allow-outside-symlinks` | Disabled | Follow object symlinks outside their bucket |
 | `--versioning-dir` | Disabled | Store non-current object versions in a shadow namespace |
 | `--dir-perms` | `0755` | Permission bits requested for newly created directories |
 | `--file-perms` | `0644` | Permission bits applied to new object and multipart-part files |
 | `--disable-noarchive` | Disabled | Stop marking temporary multipart parts as noarchive |
 | `--object-lock-mode` | `none` | Select local or disabled conditional-publish locking |
 | `--concurrency` | `5000` | Limit concurrent filesystem actions |
+| `--io-buffer-size` | `1048576` | Size pooled buffered-I/O allocations in bytes |
 | `--default-etag` | Empty | Supply an ETag for files without stored ETag metadata |
 | `--data-integrity-etag` | Disabled | Use checksum-derived instead of MD5-compatible ETags |
+| `--enable-odirect` | Disabled | Request best-effort direct object-data I/O |
 
 ### Glacier emulation
 
@@ -124,7 +127,9 @@ per-user project IDs.
 
 ```text
 --bucketlinks
+--allow-outside-symlinks
 VGW_BUCKET_LINKS=true
+VGW_ALLOW_OUTSIDE_SYMLINKS=true
 ```
 
 `--bucketlinks` includes top-level symlinks to directories in `ListBuckets`.
@@ -134,8 +139,16 @@ access control: disabling it does not guarantee that a direct request naming
 an existing symlink is blocked. Use only trusted links and protect targets
 with filesystem permissions.
 
-Object listings do not recursively traverse object-level symlinks. A direct
-GET follows an object symlink, while DELETE removes the symlink.
+By default, object requests reject absolute symlinks, links that leave the
+bucket, and symlink loops with `AccessDenied`. Object and version listings
+omit those paths. For a symlinked bucket, the boundary is the target
+directory. A direct GET can follow a relative link that stays inside the
+bucket; DELETE of the link removes the link itself.
+
+`--allow-outside-symlinks` restores the old behavior. Enable it only if
+everyone who can create links in a bucket is trusted to access any file the
+gateway process can reach. See the [POSIX symlink rules](./POSIX-Backend#bucket-symlinks)
+for the shared behavior and its limits.
 
 ### Versioning storage
 
@@ -226,6 +239,25 @@ timeouts.
 Tune this with the mounted filesystem, thread growth, file-descriptor limits,
 and request latency rather than CPU count alone.
 
+### Buffered and direct I/O
+
+```text
+--io-buffer-size <bytes>
+--enable-odirect
+VGW_POSIX_IO_BUFFER_SIZE=<bytes>
+VGW_ENABLE_O_DIRECT=true
+```
+
+`--io-buffer-size` controls the buffers used by buffered copy and range
+reads. The default is 1 MiB (`1048576` bytes), also used for values less
+than or equal to zero. See [POSIX buffered I/O](./POSIX-Backend#buffered-io-size)
+for tuning guidance.
+
+`--enable-odirect` is off by default. It requests `O_DIRECT` for object and
+multipart-part data I/O where supported, with buffered fallback when the
+filesystem or I/O alignment does not allow direct I/O. See
+[POSIX direct I/O](./POSIX-Backend#direct-io) for the shared behavior.
+
 ### Default ETag
 
 ```text
@@ -282,17 +314,16 @@ The ScoutFS subcommand intentionally has a smaller option set:
 | POSIX option | ScoutFS behavior |
 |---|---|
 | `--sidecar`, `--nometa` | Unavailable; ScoutFS always stores metadata in xattrs |
-| `--io-buffer-size` | Unavailable; buffered fallback uses the POSIX backend default |
-| `--enable-odirect` | Unavailable; object reads and writes use buffered I/O |
 | `--disableotmp` | Unavailable; temporary-file selection is automatic |
 | `--disable-copy-file-range` | Unavailable; fallback copy selection is automatic |
 | `--disable-object-lock-file` | Unavailable; select `--object-lock-mode=local` explicitly |
+| `--inherit-default-acl`, `--fsync`, `--exclude-dirs` | Unavailable on ScoutFS |
 
 ## Related global options
 
 | Global option | ScoutFS effect |
 |---|---|
-| `--copy-object-threshold` | Rejects `CopyObject` and `UploadPartCopy` when the source exceeds the configured bytes; defaults to 5 GiB |
+| `--copy-object-threshold` | Limits the source object size for `CopyObject` and the copied byte count for `UploadPartCopy`; defaults to 5 GiB |
 | `--mp-max-parts` | Limits the number of parts accepted by multipart completion; defaults to 10,000 |
 | `--disable-strict-bucket-names` | Relaxes frontend checks while the backend still rejects path-unsafe names; nonstandard names can remain absent from listings |
 | `--readonly` | Rejects all mutating S3 operations |

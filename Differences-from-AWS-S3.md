@@ -37,14 +37,14 @@ Either form also accepts an array of identifiers, and under standalone IAM each 
 
 ## IAM and STS
 
-The [standalone IAM service](./Standalone-IAM) serves the AWS IAM Query API (`Version=2010-05-08`) and two STS actions (`Version=2011-06-15`) from its own endpoint, so ordinary `aws iam` and `aws sts` clients work against it. It implements a deliberate subset covering users, access keys, inline user and role policies, roles and their trust policies, entity tags, and OpenID Connect providers. See [IAM API Reference](./IAM-API) and [STS & Web Identity](./STS-Web-Identity).
+The [standalone IAM service](./Standalone-IAM) serves the AWS IAM Query API (`Version=2010-05-08`) and three STS actions (`Version=2011-06-15`) from its own endpoint, so ordinary `aws iam` and `aws sts` clients work against it. It implements a deliberate subset covering users, access keys, inline user and role policies, roles and their trust policies, entity tags, and OpenID Connect providers. See [IAM API Reference](./IAM-API) and [STS & Web Identity](./STS-Web-Identity).
 
 Where it diverges from AWS IAM:
 
 | Area | AWS | versitygw standalone IAM |
 |---|---|---|
 | Accounts | many, each with its own 12-digit account id | exactly one, always `000000000000`; every ARN is scoped to it, `aws:PrincipalAccount` is always that value, and cross-account and organization keys such as `aws:PrincipalOrgID` are never populated |
-| STS | the `AssumeRole`, `GetSessionToken` and `GetFederationToken` family | only `AssumeRoleWithWebIdentity` and `GetCallerIdentity` |
+| STS | the `AssumeRole`, `GetSessionToken` and `GetFederationToken` family | `AssumeRole`, `AssumeRoleWithWebIdentity` and `GetCallerIdentity` |
 | Session tags | `Tags` / `TransitiveTagKeys` on the AssumeRole family | none; for a session, `aws:PrincipalTag/*` resolves to the assumed role's own tags |
 
 Not implemented at all: managed policies, groups, permissions boundaries, service-linked roles, login profiles and MFA devices (so `aws:MultiFactorAuthPresent` and `aws:MultiFactorAuthAge` are never populated), and policy simulation — the full list is in [IAM API Reference](./IAM-API).

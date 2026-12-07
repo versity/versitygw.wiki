@@ -9,6 +9,7 @@
 - [Capability-gated navigation](#capability-gated-navigation)
 - [The admin API in a standalone IAM deployment](#the-admin-api-in-a-standalone-iam-deployment)
 - [Browser-side request signing](#browser-side-request-signing)
+- [Single sign-on (SSO)](#single-sign-on-sso)
 - [Admin Dashboard](#admin-dashboard)
 - [Admin Users](#admin-users)
 - [Admin Buckets](#admin-buckets)
@@ -204,10 +205,49 @@ Which buckets a caller may see and act on is decided per request by policy rathe
 
 ## Browser-side request signing
 
-The WebUI signs IAM and STS calls **in the browser**, with the signing region fixed to `us-east-1` regardless of the region chosen on the login page. It never assumes a role and never uses session tokens — roles and identity providers are managed from the UI, not exercised by it; see [STS & Web Identity](./STS-Web-Identity) for the federation flow itself.
+The WebUI signs requests **in the browser**; signed IAM and STS requests
+use `us-east-1` regardless of the S3 region chosen on the login page.
+With SSO enabled, the browser calls `AssumeRoleWithWebIdentity` without
+a signature, then uses the returned access key, secret key and session
+token to sign requests and generate presigned URLs.
 
 > [!WARNING]
 > Because signing happens client-side, the **secret access key is held in the browser session** for the life of the tab; there is no server-side signing proxy. Serve the WebUI over HTTPS, sign in with a credential scoped by identity policy to what that person actually needs, and sign out when finished. The one exception is a newly generated secret from `CreateAccessKey`, which is kept only in a JavaScript variable and never written to session storage or a DOM attribute.
+
+---
+
+## Single sign-on (SSO)
+
+The **Sign in with SSO** button uses the OIDC authorization code flow
+with PKCE. Register the WebUI as a public client (no client secret) at the
+provider. Register the same issuer and client ID with the standalone IAM
+service, and configure a role that trusts that provider for
+`sts:AssumeRoleWithWebIdentity`. See [STS & Web Identity](./STS-Web-Identity)
+for provider registration and trust policy examples.
+
+On the process serving the WebUI, set `--webui-iam-gateways` to the
+browser-reachable IAM endpoint and configure the options below. For S3
+access, use an S3 gateway connected to that same IAM service. The
+browser must be able to reach the provider's discovery and token
+endpoints as well as IAM and S3; configure CORS where their origins
+differ from the WebUI.
+
+| Option | Purpose |
+|---|---|
+| `--webui-oidc-issuer` | Enables SSO; must match the provider's discovery issuer and the registered IAM OIDC provider exactly |
+| `--webui-oidc-client-id` | Required public client ID; include it in the registered provider's IAM client ID list |
+| `--webui-oidc-role-arn` | Default role ARN; required if no role claim is configured |
+| `--webui-oidc-role-claim` | ID token claim containing one or more role ARNs; users choose when several are returned. If the claim supplies no role, the default ARN is used if configured |
+| `--webui-oidc-redirect-uri` | Exact redirect URI registered at the provider; must be on the WebUI origin. Defaults to the login URL including any mount prefix and trailing `/` |
+| `--webui-oidc-scopes` | Space-separated scopes including `openid`; defaults to `openid profile email`. Some providers need `offline_access` to issue a refresh token |
+| `--webui-oidc-session-duration` | Requested lifetime in seconds: 900–43200, and must not exceed the role's maximum; `0` uses the STS default of 3600 |
+| `--webui-oidc-label` | Optional button text |
+| `--webui-oidc-allow-http` | Test issuers only; IAM also needs `--oidc-allow-insecure-transport` for an HTTP issuer |
+
+The browser can renew the STS session in the background when the provider
+issues a refresh token. Without one, users must sign in again when the
+session expires. The SSO settings are sent to the browser; never put
+secrets in them.
 
 ---
 
@@ -291,6 +331,7 @@ The following action icons are available for each bucket:
 * **Versioning** - Enable or suspend bucket versioning
 * **Object Lock** - Enable or update object lock configuration  
 * **Multipart Uploads** - View and manage outstanding multipart uploads
+* **Calculate bucket size** - Page through `ListObjectsV2` on demand and sum the current objects. The modal shows the object count, exact bytes and elapsed time. It requires `s3:ListBucket` for the full listing; it does not count older versions or incomplete multipart uploads. Stop the scan at any time to keep a partial total.
 * **Delete Bucket** - Delete the bucket (only available when bucket is empty)
 
 ![user-explorer-buckets](https://github.com/user-attachments/assets/c7e0968b-26f1-46bf-8789-ee4c3733efab)
@@ -321,7 +362,18 @@ The object explorer table displays the following information for each object:
   * **Info** - View detailed object information; set or modify tags and metadata
   * **Presigned URL** - Generate a time-limited presigned URL for the object
   * **Download** - Download the object to your local system
+  * **Preview** - Open an image or video in the browser using a presigned GET
+  * **Restore** - Request temporary access to an archived object on a backend that supports `RestoreObject` (ScoutFS with ScoutAM integration), and see whether the restore is in progress or available
   * **Delete** - Delete the object or specific version
+
+**Show Thumbnails** is off by default and remembered per browser. It
+loads visible image and video rows on demand using presigned GETs, so
+thumbnails use object-read permissions and bandwidth. Images over 2 MiB
+and videos over 100 MiB retain their file icons, as do archived objects
+until restored. Previews use browser-supported formats and wait for a
+click before loading images over 10 MiB or videos over 100 MiB.
+When using a custom bucket CORS rule for a cross-origin WebUI, expose
+`x-amz-restore` so the browser can read the restore status.
 
 ![object-explorer-versions](https://github.com/user-attachments/assets/6c3ed4b5-ef73-474a-96c1-11685dde9031)
 

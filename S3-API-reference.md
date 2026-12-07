@@ -16,6 +16,7 @@ for protocol and error-response differences.
 | Object read, write, and listing | `PutObject`, `GetObject`, `HeadObject`, `DeleteObject`, `DeleteObjects`, `ListObjects`, `ListObjectsV2`, `GetObjectAttributes` | Yes | Yes | Yes | Yes | Implementation-defined |
 | Object copy | `CopyObject` | Yes | Yes | Yes | Yes | Implementation-defined |
 | Multipart upload | `CreateMultipartUpload`, `UploadPart`, `ListParts`, `ListMultipartUploads`, `CompleteMultipartUpload`, `AbortMultipartUpload` | Yes | Yes | Yes | Yes | Implementation-defined |
+| Multipart part read | `GetPart` | Yes | Yes | Completed uploads only | Yes | Implementation-defined |
 | Multipart copy | `UploadPartCopy` | Yes | Yes | Conditional | Yes | Implementation-defined |
 | Bucket ACLs | `GetBucketAcl`, `PutBucketAcl` | Yes | Yes | Yes | Yes | Implementation-defined |
 | Object ACLs | `GetObjectAcl`, `PutObjectAcl` | No | No | No | No | Implementation-defined |
@@ -57,6 +58,40 @@ for protocol and error-response differences.
 - Static website configuration uses signed S3 API calls; website content is
   served through the separate listener configured with `--website`. See
   [Static Website Hosting](./Static-Website-Hosting).
+
+## GetPart
+
+Use `GET /<bucket>/<key>?uploadId=<id>&partNumber=<number>` to read a
+single part by its upload ID. This is distinct from `GetObject` with
+`partNumber` but no `uploadId`. `GetPart` supports a byte `Range` relative
+to the part and optional `x-amz-checksum-mode: ENABLED`. It rejects
+`versionId`, response-header overrides, conditional read headers and
+encryption headers (including SSE-C).
+
+The read requires `s3:GetObject`, or `s3:GetObjectVersion` when the
+upload has a non-null version ID. In-progress uploads also
+require `s3:GetIncompleteUpload`. POSIX and ScoutFS can read in-progress
+and completed parts; Azure does not expose uncommitted blocks and
+returns `NotImplemented` for in-progress parts. The S3 proxy forwards
+the request to its upstream.
+
+## SSE-C
+
+Server-side encryption with customer-provided keys (SSE-C) is not
+implemented by POSIX, ScoutFS or Azure Blob; these backends return
+`NotImplemented` for otherwise valid SSE-C requests. The S3 proxy forwards
+SSE-C on supported operations to an upstream that supports it; plugins
+determine their own backend support.
+
+On operations that accept SSE-C, supply all three values: the `AES256`
+customer algorithm, a base64-encoded 32-byte customer key, and the
+base64-encoded MD5 digest of that key. Copy operations use separate
+customer-key headers for the source and destination as applicable.
+SSE-C cannot be combined with another server-side encryption method on
+the same destination. The gateway requires HTTPS by default;
+`--disable-sse-c-tls-enforcement` (`VGW_DISABLE_SSE_C_TLS_ENFORCEMENT`)
+permits plaintext HTTP but does not add backend support. Do not use
+that override on untrusted networks.
 
 ## Recognized but not implemented
 

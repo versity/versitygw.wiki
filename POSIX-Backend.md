@@ -46,6 +46,7 @@ expected after backend initialization.
 | `--chuid` | Disabled | Set ownership of newly created paths from the IAM account UID |
 | `--chgid` | Disabled | Set ownership of newly created paths from the IAM account GID |
 | `--bucketlinks` | Disabled | Include top-level symlinks to directories as buckets |
+| `--allow-outside-symlinks` | Disabled | Allow object paths through symlinks outside their bucket |
 | `--versioning-dir` | Disabled | Store non-current object versions in a shadow namespace |
 | `--dir-perms` | `0755` | Permission bits requested for newly created directories |
 | `--file-perms` | `0644` | Permission bits applied to newly created object and part files |
@@ -54,6 +55,9 @@ expected after backend initialization.
 | `--concurrency` | `5000` | Limit concurrent POSIX backend actions |
 | `--io-buffer-size` | `1048576` | Size pooled buffered-I/O allocations |
 | `--disableotmp` | Disabled | Force named temporary upload files |
+| `--inherit-default-acl` | Disabled | Inherit directory default POSIX ACLs on new objects |
+| `--fsync` | Disabled | Flush newly published objects to stable storage before acknowledging writes |
+| `--exclude-dirs` | Empty | Hide and reserve directory names at every depth |
 | `--disable-copy-file-range` | Disabled | Force userspace multipart assembly copies |
 | `--object-lock-mode` | `flock` | Select conditional-publish locking |
 | `--disable-object-lock-file` | Disabled | Deprecated alias selecting local publish locks |
@@ -92,9 +96,50 @@ an existing top-level symlink safe from a direct request that names it. Only
 create links to trusted targets and use filesystem permissions to protect the
 target.
 
-This option does not make object-level symlinks appear as directory trees in
-listings. A direct GET follows an object symlink, while DELETE removes the
-symlink itself.
+Within a bucket, the gateway rejects object paths through absolute symlinks,
+symlinks that climb outside the bucket, and symlink loops with `AccessDenied`.
+Object and version listings omit those paths. For a symlinked bucket, the
+boundary is its target directory. A direct GET can follow a relative link
+that stays inside the bucket; DELETE of the link removes the link itself.
+
+`--allow-outside-symlinks` (`VGW_ALLOW_OUTSIDE_SYMLINKS`) restores the old
+behavior. Only enable it if everyone who can create links in a bucket is
+trusted to access any file the gateway process can reach. The default
+check is performed before the filesystem operation; it does not protect
+against concurrent replacement of a checked path.
+
+### Default POSIX ACL inheritance
+
+`--inherit-default-acl` (`VGW_INHERIT_DEFAULT_ACL`) makes newly published
+objects inherit the destination directory's default ACL. If the directory
+does not exist when the upload starts, the closest existing parent supplies
+the ACL. The owner permissions come from `--file-perms`; that mode also
+caps the inherited group and other permissions. Overwriting an object
+does not preserve ACLs set on the old file itself.
+
+This requires Linux and `O_TMPFILE`; it does not apply to named temporary
+files, multipart part files, or archived versions. On delete, the gateway
+preserves an empty parent directory with a default ACL distinct from its
+parent's. The preserved directory can still appear as a common prefix and
+prevents uploading a file at the same path.
+
+### Write durability
+
+`--fsync` (`VGW_FSYNC`) flushes newly published object data, metadata and
+the enclosing directory entries through the bucket before acknowledging
+the write. Enable it when acknowledged objects must survive power loss
+on storage that honors `fsync`. It adds I/O latency and is off by default.
+
+### Excluded directory names
+
+Use `--exclude-dirs` (`VGW_EXCLUDE_DIRS`) to reserve directory names at any
+depth, for example `.zfs` on ZFS. Pass single names, not paths; repeat the
+flag or separate names with commas in `VGW_EXCLUDE_DIRS`. Matching is
+case-insensitive. Object and version listings skip excluded directories and
+their contents, but still list regular files with the same name. Requests for
+keys under an excluded directory fail with `ReservedObjectKey`. Excluded
+names are also rejected as bucket names and omitted from bucket listings.
+The gateway always excludes its own `.sgwtmp` directory at the bucket root.
 
 ### Versioning storage
 
@@ -256,11 +301,12 @@ mode other than `local` is a startup error.
 ```
 
 On Linux, `--enable-odirect` asks the POSIX backend to bypass the page cache
-for `PutObject`, `UploadPart`, and `GetObject` data files. It is best-effort:
-if the filesystem rejects `O_DIRECT`, or a runtime read/write does not meet
-the filesystem's alignment requirements, the operation reopens the file for
-buffered I/O and continues. A warning is logged once per affected operation
-type.
+for `PutObject`, `UploadPart`, `GetObject`, and `GetPart` on in-progress
+uploads. `GetPart` reads from completed objects remain buffered. Direct I/O
+is best-effort: if the filesystem rejects `O_DIRECT`, or a runtime read/write
+does not meet the filesystem's alignment requirements, the operation reopens
+the file for buffered I/O and continues. A warning is logged once per
+affected operation type.
 
 Internal file-to-file work such as multipart assembly, copy, restore, and
 version snapshots remains buffered. Non-Linux builds do not perform direct
@@ -330,7 +376,7 @@ Several global options materially change POSIX behavior:
 
 | Global option | POSIX effect |
 |---|---|
-| `--copy-object-threshold` | Rejects `CopyObject` and `UploadPartCopy` when the source exceeds the configured bytes; defaults to 5 GiB |
+| `--copy-object-threshold` | Limits the source object size for `CopyObject` and the copied byte count for `UploadPartCopy`; defaults to 5 GiB |
 | `--mp-max-parts` | Limits the number of parts accepted by multipart completion; defaults to 10,000 |
 | `--disable-strict-bucket-names` | Relaxes frontend bucket checks while the backend still rejects empty, reserved, absolute, or separator-containing names; nonstandard names can remain absent from listings |
 | `--readonly` | Rejects all mutating S3 operations; useful when exposing an existing filesystem |

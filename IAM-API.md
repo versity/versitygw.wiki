@@ -1,12 +1,12 @@
 This page covers the public IAM API exposed by the standalone IAM service (the `versitygw iam` process). It documents where this API departs from AWS IAM and STS — parameter shapes, response elements and CLI usage that behave the same way are AWS's documentation to give, not this page's. For an overview of what the service is, see [Standalone IAM](./Standalone-IAM); for how to start it and wire it to an S3 gateway, see [Standalone IAM Setup](./Standalone-IAM-Setup).
 
-The service implements **41 actions**: 39 IAM actions and 2 STS actions. Everything else in the AWS IAM and STS surface is absent — see [What is not supported](#what-is-not-supported).
+The service implements **42 actions**: 39 IAM actions and 3 STS actions. Everything else in the AWS IAM and STS surface is absent — see [What is not supported](#what-is-not-supported).
 
 ---
 
 ## Endpoint basics
 
-The public IAM API is an AWS Query API served on the address given by the global `--port` flag, which defaults to `:7070`. There is no separate STS port or hostname: both STS actions are served from this same endpoint and are told apart by their `Version` value.
+The public IAM API is an AWS Query API served on the address given by the global `--port` flag, which defaults to `:7070`. There is no separate STS port or hostname: all three STS actions are served from this same endpoint and are told apart by their `Version` value.
 
 | Property                       | Value                                                                                                                                     |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
@@ -16,10 +16,10 @@ The public IAM API is an AWS Query API served on the address given by the global
 | Request path                   | ignored — any path works as long as `Action` is present; `/` is the convention                                                            |
 | `Version` (IAM actions)        | `2010-05-08`, required and matched exactly                                                                                                |
 | `Version` (STS actions)        | `2011-06-15`, required and matched exactly                                                                                                |
-| Authentication                 | AWS Signature Version 4                                                                                                                   |
-| SigV4 service name             | `iam` for the 39 IAM actions, `sts` for `GetCallerIdentity`                                                                               |
+| Authentication                 | AWS Signature Version 4, except `AssumeRoleWithWebIdentity`, which uses the OIDC token directly                                           |
+| SigV4 service name             | `iam` for the 39 IAM actions; `sts` for `AssumeRole` and `GetCallerIdentity` (web identity requires no signature)                         |
 | SigV4 region                   | fixed `us-east-1`; any other credential scope is rejected with `SignatureDoesNotMatch` / `Credential should be scoped to a valid region.` |
-| Response namespace             | `https://iam.amazonaws.com/doc/2010-05-08/`, or `https://sts.amazonaws.com/doc/2011-06-15/` for the two STS actions                       |
+| Response namespace             | `https://iam.amazonaws.com/doc/2010-05-08/`, or `https://sts.amazonaws.com/doc/2011-06-15/` for STS actions                               |
 | Content-Type of every response | `application/xml`                                                                                                                         |
 | Request ID header              | `x-amzn-RequestId` on every response                                                                                                      |
 
@@ -31,7 +31,7 @@ aws iam list-users --region us-east-1 --endpoint-url http://127.0.0.1:7070
 
 - The region must be `us-east-1`. If your shell already exports another region for S3 work, pass `--region us-east-1` explicitly. The gateway's own `--region` flag does not change the IAM service's signing region — see [Standalone IAM Setup](./Standalone-IAM-Setup).
 - The AWS CLI sends Query-API calls as `POST` with a form-encoded body, which sidesteps the 8 KiB request-head limit that bites long values placed in a GET query string. See [Routing edge cases](#routing-edge-cases).
-- Root credentials bypass identity-policy evaluation entirely. Everything an IAM user does through this API is checked against that user's inline policies — see [Identity Policies](./IAM-Policies).
+- Root credentials bypass identity-policy evaluation but cannot call `AssumeRole`. IAM operations are checked against the caller's inline policies; STS authorization differs by action, as shown below.
 
 ### Signing
 
@@ -46,7 +46,7 @@ aws iam list-users --region us-east-1 --endpoint-url http://127.0.0.1:7070
 
 ## Action index
 
-Every action, with the `iam:` action string it needs and the resource ARN it is authorized against. That mapping is what AWS's documentation cannot tell you; the parameters and responses are AWS's own. Root callers skip authorization entirely.
+Every supported action, with its required permissions and the resource ARN it is authorized against.
 
 | Family                    | Action                                    | Authorized against                                                                                                                                     |
 | ------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -90,6 +90,7 @@ Every action, with the `iam:` action string it needs and the resource ARN it is 
 |                           | `UntagOpenIDConnectProvider`              | `iam:UntagOpenIDConnectProvider` on the raw ARN parameter                                                                                              |
 |                           | `ListOpenIDConnectProviderTags`           | `iam:ListOpenIDConnectProviderTags` on the raw ARN parameter                                                                                           |
 | **STS**                   | `AssumeRoleWithWebIdentity`               | **Nothing** — routed without the SigV4 middleware _and_ without the identity-policy middleware; access is governed entirely by the role's trust policy |
+|                           | `AssumeRole`                              | SigV4 with service `sts`; the role trust policy and, where applicable, the caller's identity and session policies authorize `sts:AssumeRole` on the role ARN |
 |                           | `GetCallerIdentity`                       | Authentication only (credential scope `sts`); no identity-policy check                                                                                 |
 
 `ListUsers`, `ListRoles` and `ListOpenIDConnectProviders` authorize against `*` and have **no resource-level permissions**: a policy that allows `iam:ListUsers` on a narrower ARN never matches, and one that allows it on `*` returns every user regardless of path.
@@ -127,8 +128,8 @@ The OIDC provider and STS actions are documented end to end — URL rules, thumb
 
 - `ServiceName` is `iam`, `sts` or `s3`, naming the plane the key was last used on. A role's record has no service dimension at all — `RoleLastUsed` carries only `LastUsedDate` and `Region`.
 - `Region` is `us-east-1` for IAM/STS calls and the **gateway's configured region** for S3 requests — not the region the S3 request was signed for, because a request's credential scope is unverified at the point the record is written. Real AWS reports the region each request was actually signed for.
-- Root credentials never update key last-used (root is not an IAM user). A session (`ASIA…`) credential updates its **role's** `RoleLastUsed` instead of any key record, and `AssumeRoleWithWebIdentity` alone is not a use of the role — only a request authenticated _as_ one of its sessions counts.
-- A use is attributed only while the session's role is still the _same_ role the session was minted against: the service re-loads the role by name and requires both its `RoleId` and its ARN to match what the session recorded at `AssumeRoleWithWebIdentity` time. So a session of a deleted role authenticates and `GetCallerIdentity` still answers, but records no use anywhere; and a role deleted and recreated under the same name reports as **never used**, however many pre-existing sessions of the old role keep making requests. This is the same gate that governs identity-policy inheritance ([STS & Web Identity](./STS-Web-Identity)), and it applies identically on both planes.
+- Root credentials never update key last-used (root is not an IAM user). A session (`ASIA…`) credential updates its **role's** `RoleLastUsed` instead of any key record. Issuing a session does not count as use of the target role; only a request authenticated as one of its sessions counts.
+- A session authenticates only while its role still exists with the same `RoleId` and ARN. Deleting and recreating a role under the same name does not make old sessions valid or record use against the new role. See [STS & Web Identity](./STS-Web-Identity#session-credential-limits) for the S3 and IAM/STS error codes.
 - A request denied by an **identity** policy is still recorded, on either plane, because the record is written before the decision is computed. Real AWS counts denied requests too. Two S3 cases are not recorded, because neither reaches identity-policy evaluation: an **anonymous** request to a public bucket — the public-access path is never entered for a request carrying credentials, so an authenticated caller's request against a public bucket _is_ recorded — and a request denied by a **bucket** policy, which for a `DeleteObjects` batch holds only when the policy denies every key in the group, since a batch with any surviving key still makes the round trip. Root and admin-role callers never reach it either. Real AWS records both cases.
 - Repeat use is coalesced to at most one write a minute. For an access key the coalescing is keyed on service and region, so an `iam`→`s3` change writes through immediately; a role has no service dimension, so only a region change does — a role used on the IAM/STS plane and then, within the same minute, against an S3 gateway configured with `us-east-1` keeps the earlier timestamp.
 - Under Vault-backed storage (`versitygw iam --vault-*`) both writes are dispatched to a detached background goroutine with a 5-second timeout and report success to the request immediately, so the record is eventually consistent: a `GetRole` or `GetAccessKeyLastUsed` issued straight after the triggering request can still report the previous value, or nothing at all if the background write failed. The file-backed (`--dir`) store writes synchronously under the store lock before the request completes, so read-after-write holds there.
@@ -224,7 +225,7 @@ Two further structural limits are not numeric but behave like quotas:
 
 ## What is not supported
 
-The action map holds exactly 41 entries. Everything below is absent from it, and from the type and storage layers too — these are not stubs, they are features that do not exist.
+The action map holds exactly 42 entries. Everything below is absent from it, and from the type and storage layers too — these are not stubs, they are features that do not exist.
 
 | Area                                     | Missing actions                                                                                                                                                    |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -239,9 +240,9 @@ The action map holds exactly 41 entries. Everything below is absent from it, and
 | **Account settings and reports**         | `ListAccountAliases`, `GetAccountSummary`, `GetAccountAuthorizationDetails`, `GetCredentialReport`, `SimulatePrincipalPolicy`, `SimulateCustomPolicy` and the rest |
 | **Certificates and service credentials** | `UploadServerCertificate`, `UploadSSHPublicKey`, `CreateServiceSpecificCredential` and their siblings                                                              |
 | **Role mutation**                        | There is **no `UpdateRole`** and no `UpdateRoleDescription` — a role's `Description` and `MaxSessionDuration` are immutable after creation                         |
-| **STS**                                  | `AssumeRole`, `AssumeRoleWithSAML`, `AssumeRoot`, `GetSessionToken`, `GetFederationToken`, `GetAccessKeyInfo`, `DecodeAuthorizationMessage`                        |
+| **STS**                                  | `AssumeRoleWithSAML`, `AssumeRoot`, `GetSessionToken`, `GetFederationToken`, `GetAccessKeyInfo`, `DecodeAuthorizationMessage`                        |
 
-`AssumeRoleWithWebIdentity` is the **only** way to obtain temporary credentials, and `GetCallerIdentity` is the only other STS action.
+`AssumeRole` and `AssumeRoleWithWebIdentity` both issue temporary credentials. See [STS & Web Identity](./STS-Web-Identity) for request parameters, authorization and token-size fields.
 
 ### What the caller actually sees
 
@@ -258,9 +259,9 @@ Credential should be scoped to correct service: 'iam'.
 ```
 
 > [!IMPORTANT]
-> `SignatureDoesNotMatch` here does **not** mean your credentials are wrong. Only `AssumeRoleWithWebIdentity` and `GetCallerIdentity` are registered as STS actions; every other action name — including every real STS action — falls through to the IAM pipeline, which authenticates with credential-scope service `iam` **before** the action is ever looked up. Your SDK signed the request with scope `sts`, so the scope check fails first and you never reach the `InvalidAction` path. HTTP status is **400**.
+> `SignatureDoesNotMatch` here does **not** mean your credentials are wrong. Unsupported STS action names fall through to the IAM pipeline, which checks for credential-scope service `iam` before looking up the action. A normal STS client signs with scope `sts`, so the scope check fails first with HTTP **400**.
 
-`InvalidAction` for an STS action only appears if the request happens to be signed with scope `iam`, in which case `Version=2011-06-15` fails the version check instead: `Could not find operation AssumeRole for version 2011-06-15`.
+If the request is signed with scope `iam` instead, `Version=2011-06-15` fails the version check with `InvalidAction`, for example `Could not find operation GetSessionToken for version 2011-06-15`.
 
 ---
 
@@ -288,7 +289,7 @@ Credential should be scoped to correct service: 'iam'.
 
 **`ListRoles` omits `RoleLastUsed`.** It includes `AssumeRolePolicyDocument` (percent-encoded) but drops `RoleLastUsed` from every entry — a list/get asymmetry. `UpdateAssumeRolePolicy` is the only way to mutate an existing role; it is a full replacement, never a merge, and confirms the role exists before parsing the grammar.
 
-**`DeleteRole` does not check for active sessions.** A role with live assumed-role sessions can be deleted. Those sessions keep authenticating — `GetCallerIdentity` still answers for them — but they lose every permission the role granted.
+**`DeleteRole` does not check for active sessions.** A role with live assumed-role sessions can be deleted. IAM/STS then returns `InvalidClientTokenId` for those sessions. S3 returns `InvalidAccessKeyId` when it next resolves the session; a cached signing key can delay that check. Recreating a role with the same name does not revive its old sessions.
 
 ---
 
@@ -320,10 +321,10 @@ Every error code the IAM service can return, with its HTTP status.
 | Code                              | HTTP       | When it occurs                                                                                                                                                                                                                                                                                           |
 | --------------------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `InvalidAction`                   | 400        | Unknown action name, or a `Version` that does not match the action's API version. Rendered under the AWS Fault namespace, not the IAM one.                                                                                                                                                               |
-| `ValidationError`                 | 400        | Length, charset, enum, range and missing-value failures on request parameters — the workhorse error. Also `Must specify userName when calling with non-User credentials`, returned by `GetUser` and the four access-key actions when the caller has no IAM user of its own.                              |
+| `ValidationError`                 | 400        | Length, charset, enum, range and missing-value failures on request parameters — the workhorse error. Includes `MinimumSessionTokenSize` outside 0–4096 and session duration above the role maximum (or 3600 seconds when chaining). Also `Must specify userName when calling with non-User credentials`, returned by `GetUser` and the four access-key actions when the caller has no IAM user of its own. |
 | `MissingParameter`                | 400        | `UserName` on `DeleteUser`/`UpdateUser`; `RoleName` on `GetRole`/`DeleteRole`; `AccessKeyId`; `Status`. Everything else uses `ValidationError`.                                                                                                                                                          |
-| `InvalidInput`                    | 400        | Duplicate tag keys; thumbprint-list shape; some OIDC provider URL failures; the unsupported STS parameters `PolicyArns` and `ProviderId`.                                                                                                                                                                |
-| `MalformedInput`                  | 400        | A non-integer `MaxItems`, `MaxSessionDuration` or `DurationSeconds`. This is the only error whose response carries **no `<Message>` element** — the element is omitted when empty.                                                                                                                       |
+| `InvalidInput`                    | 400        | Duplicate tag keys; thumbprint-list shape; some OIDC provider URL failures; unsupported STS parameters such as `PolicyArns`, `ProviderId`, `Tags`, `TransitiveTagKeys`, `ProvidedContexts` and `SourceIdentity`.                                                                                          |
+| `MalformedInput`                  | 400        | A non-integer `MaxItems`, `MaxSessionDuration`, `DurationSeconds` or `MinimumSessionTokenSize`; an empty `MinimumSessionTokenSize` has the message `missing value for decimal type`. The element is omitted when the error message is empty.                                                           |
 | `MalformedPolicyDocument`         | 400        | An identity policy or trust policy that fails grammar validation.                                                                                                                                                                                                                                        |
 | `InvalidRequest`                  | 400        | `Content-Length must be a valid integer.`                                                                                                                                                                                                                                                                |
 | `Throttling`                      | 400        | The concurrency limiter rejected the request, or the target role already has 1000 live sessions.                                                                                                                                                                                                         |
@@ -333,8 +334,8 @@ Every error code the IAM service can return, with its HTTP status.
 | `OpenIdIdpCommunicationError`     | 400        | Thumbprint auto-fetch could not reach the provider — `Could not connect to https://<url>`.                                                                                                                                                                                                               |
 | `SignatureDoesNotMatch`           | 400 or 403 | **400** for a wrong credential-scope service (including every unsupported STS action) or a scope date that disagrees with the request date.<br>**403** for an actual signature mismatch, a region other than `us-east-1`, a bad terminator, an unsigned `Host` header, or clock skew beyond ±15 minutes. |
 | `MissingAuthenticationToken`      | 403        | No authentication, or an unsupported authentication scheme, on an action that requires it.                                                                                                                                                                                                               |
-| `InvalidClientTokenId`            | 403        | Unknown or inactive access key, unknown session, or wrong session token — deliberately indistinguishable from one another.                                                                                                                                                                               |
-| `AccessDenied`                    | 403        | Identity-policy denial; an OIDC provider ARN naming another account; a trust policy refusing `sts:AssumeRoleWithWebIdentity`.                                                                                                                                                                            |
+| `InvalidClientTokenId`            | 403        | Unknown or inactive access key, unknown session, wrong session token, or session whose role was deleted or recreated — deliberately indistinguishable.                                                                                                                                                   |
+| `AccessDenied`                    | 403        | Identity-policy denial; an OIDC provider ARN naming another account; a trust policy refusing `sts:AssumeRoleWithWebIdentity` or `sts:AssumeRole`, including a required caller-policy Allow that is absent.                                                                                               |
 | `NoSuchEntity`                    | 404        | The user, role, access key, inline policy or OIDC provider does not exist.                                                                                                                                                                                                                               |
 | `EntityAlreadyExists`             | 409        | A user name, role name (both case-insensitive) or provider URL is already in use.                                                                                                                                                                                                                        |
 | `DeleteConflict`                  | 409        | `DeleteUser` with inline policies or access keys still attached; `DeleteRole` with inline policies still attached.                                                                                                                                                                                       |

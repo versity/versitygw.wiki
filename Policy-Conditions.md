@@ -91,7 +91,7 @@ VersityGW populates none of the keys below. A **bucket policy** rejects them at 
 - Tags on S3 objects — `s3:ExistingObjectTag/<key>`, `s3:RequestObjectTag/<key>`, `s3:RequestObjectTagKeys`, and `aws:ResourceTag/<key>` naming an S3 bucket or object tag.
 - Object Lock — every `s3:object-lock-*` key.
 - Encryption, storage class, copy — `s3:x-amz-server-side-encryption`, `s3:x-amz-server-side-encryption-aws-kms-key-id`, `s3:x-amz-storage-class`, `s3:x-amz-copy-source`, `s3:x-amz-metadata-directive`.
-- Request shape — `s3:signatureversion`, `s3:authType`, `s3:TlsVersion`, `s3:DataAccessPointArn`, `s3:AccessPointNetworkOrigin`.
+- Request shape — `s3:signatureversion`, `s3:TlsVersion`, `s3:DataAccessPointArn`, `s3:AccessPointNetworkOrigin`.
 - MFA, VPC, cross-account, organization, region, federation — `aws:MultiFactorAuthPresent`, `aws:SourceVpc`, `aws:SourceVpce`, `aws:VpcSourceIp`, `aws:SourceArn`, `aws:SourceAccount`, `aws:SourceOwner`, `aws:PrincipalOrgID`, `aws:PrincipalOrgPaths`, `aws:PrincipalIsAWSService`, `aws:RequestedRegion`, `aws:ViaAWSService`, `aws:CalledVia`, `aws:CalledViaFirst`, `aws:CalledViaLast`, `aws:FederatedProvider`, `aws:TokenIssueTime`.
 
 One exception to the write-time rule: `aws:MultiFactorAuthAge` **is** accepted by `PutBucketPolicy`, though never populated, while `aws:MultiFactorAuthPresent` is rejected.
@@ -104,7 +104,7 @@ There is no MFA concept in the gateway, no VPC concept, no region concept, and n
 
 ### Keys available in bucket policies
 
-A bucket policy's `Condition` is evaluated entirely on the S3 gateway, against a context built from the HTTP request. `PutBucketPolicy` accepts exactly 17 key names — anything else is rejected with `MalformedPolicy` / `Policy has an invalid condition key` — and of those 17, **13 are ever populated**.
+A bucket policy's `Condition` is evaluated entirely on the S3 gateway, against a context built from the HTTP request. `PutBucketPolicy` accepts the keys below; other names are rejected with `MalformedPolicy` / `Policy has an invalid condition key`.
 
 | Key | Operator family | Source | Present when |
 |---|---|---|---|
@@ -119,13 +119,15 @@ A bucket policy's `Condition` is evaluated entirely on the S3 gateway, against a
 | `s3:max-keys` | Numeric or String | the `max-keys` query parameter, **unparsed** | when `?max-keys=` is non-empty |
 | `s3:x-amz-acl` | String | the `X-Amz-Acl` header | when the header is non-empty |
 | `s3:VersionId` | String | the `versionId` query parameter | when `?versionId=` is non-empty |
+| `s3:authType` | String | `REST-HEADER` for authorization-header signatures, `REST-QUERY-STRING` for presigned URLs, or `POST` for signed form uploads | authenticated S3 requests |
+| `s3:signatureAge` | Numeric | whole milliseconds since the signature's `X-Amz-Date`; can be negative if the signature is dated ahead | presigned URLs and signed POST forms only |
 | `s3:if-match` | String | the `If-Match` header, with one pair of surrounding ETag quotes removed | conditional `PutObject`, `CompleteMultipartUpload`, or unversioned `DeleteObject` with a non-empty header |
 | `s3:if-none-match` | String | the `If-None-Match` header, with one pair of surrounding ETag quotes removed | conditional `PutObject` or `CompleteMultipartUpload` with a non-empty header |
 | `aws:PrincipalArn`, `aws:username`, `aws:userid`, `aws:MultiFactorAuthAge` | — | — | **never** — see the warning below |
 
-The same request context is used for anonymous and public requests, so a public statement's `Condition` sees the same request-derived facts an authenticated one would.
+Anonymous requests have neither signature key. Header-signed requests have `s3:authType` but not `s3:signatureAge`. For example, `{"NumericGreaterThan":{"s3:signatureAge":"600000"}}` in a `Deny` rejects presigned and signed POST requests with signatures older than ten minutes; it does not deny requests where the key is absent.
 
-The seven `s3:` keys carry a write-time action restriction: a statement naming one of them must name only actions the key applies to.
+The two signature keys can be used with any S3 action. The remaining `s3:` keys below carry a write-time action restriction: a statement naming one of them must name only actions the key applies to.
 
 | Key | Allowed actions |
 |---|---|
@@ -139,7 +141,7 @@ Every **concrete** action named in the statement must be in the list — an expl
 
 `aws:SourceIp` is additionally validated as an IP address or CIDR range at write time, no matter which operator wraps it: `{"Null": {"aws:SourceIp": "true"}}` is rejected with `Invalid IP address in Conditions` for that reason. The check is keyed to the key, not to the operator.
 
-Two consequences of the context being built from the request alone:
+Consequences of the context being built from the request alone:
 
 - **It is not action-gated.** `s3:prefix`, `s3:delimiter`, `s3:max-keys`, `s3:x-amz-acl`, and `s3:VersionId` are populated from the query string and headers for *every* operation, not only the ones the write-time catalogue permits. A statement with `"Action": "s3:*"` may legally carry `s3:prefix`, and that condition is then also evaluated against, say, a `GetObject` whose URL happens to carry `?prefix=`.
 - **The conditional-write keys are action-gated.** Unlike the five keys above, `s3:if-match` and `s3:if-none-match` are populated only when the header controls an object write. They remain absent for GET/HEAD cache conditions, `CopyObject` source preconditions, `UploadPart`, `UploadPartCopy`, `DeleteObjects`, versioned deletes, and object subresource operations. `CompleteMultipartUpload` is included because it is authorized as `s3:PutObject`.
@@ -158,6 +160,7 @@ An identity policy is an inline policy on an IAM user or role, evaluated by the 
 | `aws:UserAgent` | String | `User-Agent` header | yes | no |
 | `aws:Referer` | String | `Referer` header | yes | no |
 | `s3:prefix`, `s3:delimiter`, `s3:max-keys`, `s3:x-amz-acl`, `s3:VersionId`, `s3:if-match`, `s3:if-none-match` | String / Numeric | the S3 request, as in the bucket-policy table above | yes | no |
+| `s3:authType`, `s3:signatureAge` | String / Numeric | S3 signature facts, with the same presence rules as in bucket policies | yes | no |
 | `aws:PrincipalArn` | String or Arn | the user's `Arn`, or the assumed **role's** ARN (`arn:aws:iam::000000000000:role/<RoleName>`) for a session | yes | yes |
 | `aws:PrincipalAccount` | String | always `000000000000` | yes | yes |
 | `aws:PrincipalType` | String | `User` or `AssumedRole` | yes | yes |
@@ -192,13 +195,18 @@ A role's `AssumeRolePolicyDocument` is evaluated during `AssumeRoleWithWebIdenti
 | `aws:SourceIp` | peer address, when non-empty |
 | `aws:SecureTransport` | whether the connection is TLS — always present |
 | `aws:CurrentTime`, `aws:EpochTime` | request time |
-| `sts:RoleSessionName` | the `RoleSessionName` request parameter, when non-empty. This key exists **only** in trust policies |
+| `sts:RoleSessionName` | the `RoleSessionName` request parameter, when non-empty |
 
 `iss`, `aud`, `azp`, and `sub` are excluded from the generic `<provider>:<claim>` projection — the first is the provider itself and the rest have dedicated keys — as are `exp`, `iat`, and `nbf`, which are timestamps rather than condition material.
 
 Claim values are coerced to strings, which is what makes `Bool`, `Numeric*`, and `Date*` conditions against custom claims work: a JSON string is taken as-is, a number is formatted without a trailing `.0`, a boolean becomes `"true"` / `"false"`, a nested object or `null` is dropped, a JSON array yields a **multi-valued** key, and an array with no usable scalars produces no key at all.
 
 A trust statement whose `Condition` fails yields `InvalidIdentityToken`, not `AccessDenied`; an explicit `Deny`, or a condition that cannot be evaluated, yields `AccessDenied`. See [STS & Web Identity](./STS-Web-Identity) for the full flow, the error matrix, and the extra rule that a trust policy naming a shared-audience OIDC provider must scope that provider's tenancy claim with `StringEquals`, `StringLike`, or `StringEqualsIgnoreCase`.
+
+For signed `AssumeRole`, the trust and caller policies instead receive the
+authenticated caller's identity context and the `sts:RoleSessionName` and
+`sts:ExternalId` request keys (the latter only if supplied). OIDC claim
+keys are not available on that path.
 
 ### Identity-derived keys are not available in bucket policies
 
